@@ -21,40 +21,6 @@ export const isCandidateGeometryValid = (input: {
   layerCount: number
   obstacleMargin: number
 }): boolean => {
-  const segmentTouchesInflatedObstacle = (
-    start: RoutePoint,
-    end: RoutePoint,
-    obstacle: Obstacle,
-    margin: number,
-  ): boolean => {
-    const minX = obstacle.center.x - obstacle.width / 2 - margin
-    const maxX = obstacle.center.x + obstacle.width / 2 + margin
-    const minY = obstacle.center.y - obstacle.height / 2 - margin
-    const maxY = obstacle.center.y + obstacle.height / 2 + margin
-    if (
-      (start.x >= minX &&
-        start.x <= maxX &&
-        start.y >= minY &&
-        start.y <= maxY) ||
-      (end.x >= minX && end.x <= maxX && end.y >= minY && end.y <= maxY)
-    )
-      return true
-    const corners = [
-      { x: minX, y: minY },
-      { x: maxX, y: minY },
-      { x: maxX, y: maxY },
-      { x: minX, y: maxY },
-    ]
-    return corners.some(
-      (corner, index) =>
-        getMinimumSegmentDistance(
-          start,
-          end,
-          corner,
-          corners[(index + 1) % corners.length]!,
-        ) === 0,
-    )
-  }
   if (
     input.bounds &&
     input.meanderPoints.some(
@@ -129,11 +95,18 @@ export const isCandidateGeometryValid = (input: {
     const minSegmentY = Math.min(start.y, end.y) - obstacleMargin
     const maxSegmentY = Math.max(start.y, end.y) + obstacleMargin
     for (const obstacle of input.obstacles) {
+      const halfWidth = obstacle.width / 2
+      const halfHeight = obstacle.height / 2
+      const radians = ((obstacle.ccwRotationDegrees ?? 0) * Math.PI) / 180
+      const cos = Math.cos(radians)
+      const sin = Math.sin(radians)
+      const extentX = Math.abs(cos) * halfWidth + Math.abs(sin) * halfHeight
+      const extentY = Math.abs(sin) * halfWidth + Math.abs(cos) * halfHeight
       if (
-        obstacle.center.x + obstacle.width / 2 < minSegmentX ||
-        obstacle.center.x - obstacle.width / 2 > maxSegmentX ||
-        obstacle.center.y + obstacle.height / 2 < minSegmentY ||
-        obstacle.center.y - obstacle.height / 2 > maxSegmentY
+        obstacle.center.x + extentX < minSegmentX ||
+        obstacle.center.x - extentX > maxSegmentX ||
+        obstacle.center.y + extentY < minSegmentY ||
+        obstacle.center.y - extentY > maxSegmentY
       )
         continue
       if (
@@ -144,8 +117,48 @@ export const isCandidateGeometryValid = (input: {
         index === 0 || index === input.meanderPoints.length - 2
       if (isTerminalLead && obstacle.connectedTo.includes(connectionName))
         continue
-      if (segmentTouchesInflatedObstacle(start, end, obstacle, obstacleMargin))
+      const startDx = start.x - obstacle.center.x
+      const startDy = start.y - obstacle.center.y
+      const endDx = end.x - obstacle.center.x
+      const endDy = end.y - obstacle.center.y
+      const localStart = {
+        x: startDx * cos + startDy * sin,
+        y: -startDx * sin + startDy * cos,
+      }
+      const localEnd = {
+        x: endDx * cos + endDy * sin,
+        y: -endDx * sin + endDy * cos,
+      }
+      const inflatedHalfWidth = halfWidth + obstacleMargin
+      const inflatedHalfHeight = halfHeight + obstacleMargin
+      if (
+        (Math.abs(localStart.x) <= inflatedHalfWidth &&
+          Math.abs(localStart.y) <= inflatedHalfHeight) ||
+        (Math.abs(localEnd.x) <= inflatedHalfWidth &&
+          Math.abs(localEnd.y) <= inflatedHalfHeight)
+      )
         return false
+      const corners = [
+        { x: -inflatedHalfWidth, y: -inflatedHalfHeight },
+        { x: inflatedHalfWidth, y: -inflatedHalfHeight },
+        { x: inflatedHalfWidth, y: inflatedHalfHeight },
+        { x: -inflatedHalfWidth, y: inflatedHalfHeight },
+      ]
+      for (let cornerIndex = 0; cornerIndex < corners.length; cornerIndex++) {
+        const corner = corners[cornerIndex]
+        const nextCorner = corners[(cornerIndex + 1) % corners.length]
+        if (
+          corner &&
+          nextCorner &&
+          getMinimumSegmentDistance(
+            localStart,
+            localEnd,
+            corner,
+            nextCorner,
+          ) === 0
+        )
+          return false
+      }
     }
     const layer = getLayerName(start.z, input.layerCount)
     for (const { segments, vias } of traceCopperGeometry) {
