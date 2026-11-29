@@ -102,6 +102,10 @@ export const createMeanderReplacement = (
   }
   const occupiedLength = (input.toothCount - 0.5) * input.toothPitch
   const leadLength = (segmentLength - occupiedLength) / 2
+  const interiorPointBase: Pick<RoutePoint, "z" | "traceThickness"> =
+    start.traceThickness === undefined
+      ? { z: start.z }
+      : { z: start.z, traceThickness: start.traceThickness }
   const replacement: RoutePoint[] = [{ ...start }]
   for (let toothIndex = 0; toothIndex < input.toothCount; toothIndex++) {
     const toothDepth = input.toothDepths[toothIndex]!
@@ -118,7 +122,7 @@ export const createMeanderReplacement = (
     const entryDistance = leadLength + toothIndex * input.toothPitch
     const exitDistance = entryDistance + input.toothPitch / 2
     const entry = {
-      ...start,
+      ...interiorPointBase,
       x: start.x + tangent.x * entryDistance,
       y: start.y + tangent.y * entryDistance,
     }
@@ -130,12 +134,12 @@ export const createMeanderReplacement = (
         y: entry.y + normal.y * toothDepth,
       },
       {
-        ...start,
+        ...interiorPointBase,
         x: start.x + tangent.x * exitDistance + normal.x * toothDepth,
         y: start.y + tangent.y * exitDistance + normal.y * toothDepth,
       },
       {
-        ...start,
+        ...interiorPointBase,
         x: start.x + tangent.x * exitDistance,
         y: start.y + tangent.y * exitDistance,
       },
