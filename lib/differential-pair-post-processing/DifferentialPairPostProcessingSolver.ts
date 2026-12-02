@@ -10,6 +10,7 @@ import type {
   ResolvedDifferentialPairPostProcessingParams,
 } from "./types"
 import { validateDifferentialPairPostProcessingParams } from "./validateDifferentialPairPostProcessingParams"
+import { isPairOwnedVia } from "./validation/isPairOwnedVia"
 
 export class DifferentialPairPostProcessingSolver extends BaseSolver {
   private readonly resolvedParams: ResolvedDifferentialPairPostProcessingParams
@@ -93,6 +94,12 @@ export class DifferentialPairPostProcessingSolver extends BaseSolver {
           attempt.routedPair.negativePcbTrace,
         ].map((pcbTrace) => pcbTrace.pcb_trace_id),
       )
+      const replacementSourceTraceIds = new Set(
+        [
+          attempt.routedPair.positivePcbTrace,
+          attempt.routedPair.negativePcbTrace,
+        ].map((pcbTrace) => pcbTrace.source_trace_id),
+      )
       for (const replacementPcbTrace of [
         attempt.routedPair.positivePcbTrace,
         attempt.routedPair.negativePcbTrace,
@@ -116,8 +123,11 @@ export class DifferentialPairPostProcessingSolver extends BaseSolver {
       ) {
         const pcbVia = this.transactionalPcbVias[pcbViaIndex]!
         if (
-          pcbVia.pcb_trace_id &&
-          replacementPcbTraceIds.has(pcbVia.pcb_trace_id)
+          isPairOwnedVia({
+            pcbVia,
+            pcbTraceIds: replacementPcbTraceIds,
+            sourceTraceIds: replacementSourceTraceIds,
+          })
         ) {
           this.transactionalPcbVias.splice(pcbViaIndex, 1)
         }
