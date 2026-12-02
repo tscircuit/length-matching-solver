@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
-import { LengthMatchingNoSolutionError, LengthMatchingSolver } from "../../lib"
+import { LengthMatchingSolver } from "../../lib"
+import {
+  findConnectionRouteIndexes,
+  getConnectionLength,
+} from "../../lib/length-matching/connection-routes"
 
-test("HDMI TMDS_D1 exhausts the captured bus length-matching search", () => {
+test("HDMI TMDS_D1 matches within the declared skew after the minimum-height tooth fix", () => {
   const solverInput: ConstructorParameters<typeof LengthMatchingSolver>[0] =
     JSON.parse(
       gunzipSync(
@@ -25,22 +29,32 @@ test("HDMI TMDS_D1 exhausts the captured bus length-matching search", () => {
 
   const solver = new LengthMatchingSolver(solverInput)
   const start = performance.now()
-  let failure: unknown
-  try {
-    solver.solve()
-  } catch (error) {
-    failure = error
-  }
+  solver.solve()
   console.info(
     `HDMI TMDS_D1 reproduction: ${((performance.now() - start) / 1000).toFixed(3)}s, ${solver.iterations} iterations`,
   )
-  expect(failure).toBeInstanceOf(LengthMatchingNoSolutionError)
-  expect(failure).toMatchObject({
-    connectionName: "source_trace_4",
-    reason: "meander-search-exhausted",
-  })
-  expect((failure as Error).message).toContain("required 0.5043mm")
-  expect(solver.failed).toBe(true)
-  expect(solver.solved).toBe(false)
+  expect(solver.failed).toBe(false)
+  expect(solver.solved).toBe(true)
+
+  const output = solver.getOutput().matchedHdRoutes
+  const shorterBefore = getConnectionLength(
+    solverInput.hdRoutes,
+    findConnectionRouteIndexes(solverInput.hdRoutes, "source_trace_4"),
+  )
+  const longerBefore = getConnectionLength(
+    solverInput.hdRoutes,
+    findConnectionRouteIndexes(solverInput.hdRoutes, "source_trace_6"),
+  )
+  const shorterAfter = getConnectionLength(
+    output,
+    findConnectionRouteIndexes(output, "source_trace_4"),
+  )
+  const longerAfter = getConnectionLength(
+    output,
+    findConnectionRouteIndexes(output, "source_trace_6"),
+  )
+  expect(shorterAfter - shorterBefore).toBeGreaterThan(0)
+  expect(longerAfter).toBe(longerBefore)
+  expect(Math.abs(longerAfter - shorterAfter)).toBeLessThanOrEqual(0.5)
   expect(solver.visualize()).toMatchGraphicsSvg(import.meta.path)
 })
