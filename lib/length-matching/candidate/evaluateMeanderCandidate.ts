@@ -9,6 +9,7 @@ import type {
 import { getMeanderQualityScore } from "../meander-quality"
 import { createMeanderReplacement } from "./createMeanderReplacement"
 import { replaceSegmentWithMeander } from "./replaceSegmentWithMeander"
+import { stretchToMinimumHeight } from "./stretchToMinimumHeight"
 
 const DEPTH_SEARCH_ITERATIONS = 32
 
@@ -188,8 +189,16 @@ export const evaluateMeanderCandidate = (input: {
             Math.max(0, maximumDepth * regressionPredictedScaleFactor),
           ),
         }
-  const predictedScaleFactor = fittedProfile.depthLevel / maximumDepthLevel
-  const predictedToothDepths = fittedProfile.toothDepths
+  const fittedToothDepths = fittedProfile.toothDepths
+  const stretchedToothDepths = stretchToMinimumHeight({
+    toothDepths: fittedToothDepths,
+    maximumToothDepths,
+    minimumHeight: input.candidate.minimumHeight,
+  })
+  const predictedToothDepths = stretchedToothDepths ?? fittedToothDepths
+  const predictedScaleFactor = stretchedToothDepths
+    ? Math.max(...stretchedToothDepths) / maximumDepthLevel
+    : fittedProfile.depthLevel / maximumDepthLevel
   const predictedRoute = replaceSegmentWithMeander({
     ...input.candidate,
     route: input.route,
