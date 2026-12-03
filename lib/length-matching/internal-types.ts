@@ -1,9 +1,8 @@
 import type {
-  DifferentialPair,
-  SimplifiedPcbTraces,
-  Obstacle,
-  RoutePoint,
-} from "../types"
+  CopperSegment,
+  CopperVia,
+} from "../post-processing/model/internal-types"
+import type { DifferentialPair, Obstacle, RoutePoint } from "../types"
 
 export type MeanderPlacement = "balanced" | "negative" | "positive"
 export type MeanderHeightProfile = "tapered" | "uniform"
@@ -79,13 +78,21 @@ export type PlannedAttemptTarget = {
   targetAddedLength: number
 }
 
+export type FixedLayerCopper = {
+  segments: CopperSegment[]
+  vias: CopperVia[]
+}
+
+/** Immutable trace copper indexed by zero-based z layer. */
+export type FixedCopperByLayer = readonly FixedLayerCopper[]
+
 export type LengthMatchingConfig = {
   maximumMeanderDepth: number
   minimumToothPitch?: number
   minMeanderGap?: number
   minMeanderHeight?: number
   maxToothCount: number
-  traces: SimplifiedPcbTraces
+  fixedCopperByLayer: FixedCopperByLayer
   obstacles: Obstacle[]
   bounds?: { minX: number; maxX: number; minY: number; maxY: number }
   obstacleMargin: number
