@@ -16,16 +16,28 @@ export type DifferentialPairDrcViolation = {
   viaPairBudget?: number
 }
 
+export type DifferentialPairTerminals = {
+  positiveStart: PcbTraceWireRoutePoint
+  positiveEnd: PcbTraceWireRoutePoint
+  negativeStart: PcbTraceWireRoutePoint
+  negativeEnd: PcbTraceWireRoutePoint
+}
+
+export type TraceSegmentTerminalEscape = {
+  member: "positive" | "negative" | "pair"
+  ends: "start" | "end" | "both"
+} | null
+
 export class DifferentialPairDrcChecker {
   private readonly unrelatedPcbTraces: PcbTraceForPostProcessing[]
   private readonly unrelatedPcbVias: PcbViaForPostProcessing[]
-  private readonly terminalPoints: Point[]
+  private readonly terminals: DifferentialPairTerminals
 
   constructor(
     private readonly params: ResolvedDifferentialPairPostProcessingParams,
     positiveOriginal: PcbTraceForPostProcessing,
     negativeOriginal: PcbTraceForPostProcessing,
-    terminalPoints: Point[],
+    terminals: DifferentialPairTerminals,
     transactionalPcbTraces: PcbTraceForPostProcessing[],
     transactionalPcbVias: PcbViaForPostProcessing[],
   ) {
@@ -40,13 +52,13 @@ export class DifferentialPairDrcChecker {
       (pcbVia) =>
         !pcbVia.pcb_trace_id || !pairPcbTraceIds.has(pcbVia.pcb_trace_id),
     )
-    this.terminalPoints = terminalPoints
+    this.terminals = terminals
   }
 
   getTraceSegmentViolation(
     start: PcbTraceWireRoutePoint,
     end: PcbTraceWireRoutePoint,
-    isTerminalEscape: boolean,
+    terminalEscape: TraceSegmentTerminalEscape = null,
   ): DifferentialPairDrcViolation | null {
     const traceRadius = Math.max(start.width, end.width) / 2
     const boardClearance =
@@ -68,11 +80,11 @@ export class DifferentialPairDrcChecker {
 
     for (const obstacle of this.params.obstacles) {
       if (!obstacle.layers.includes(start.layer)) continue
-      const containedTerminalCount = this.terminalPoints.filter(
-        (terminalPoint) =>
-          this.pointIsInsideObstacle(terminalPoint, obstacle, traceRadius),
-      ).length
-      const terminalObstacle = isTerminalEscape && containedTerminalCount === 1
+      const terminalObstacle = this.isAllowedTerminalObstacle(
+        obstacle,
+        start.layer,
+        terminalEscape,
+      )
       if (
         !terminalObstacle &&
         this.segmentHitsObstacle(start, end, obstacle, traceRadius)
@@ -262,15 +274,57 @@ export class DifferentialPairDrcChecker {
     return null
   }
 
+  private isAllowedTerminalObstacle(
+    obstacle: PcbRoutingObstacle,
+    layer: PcbLayer,
+    terminalEscape: TraceSegmentTerminalEscape,
+  ): boolean {
+    if (!terminalEscape) return false
+    const allTerminals = [
+      this.terminals.positiveStart,
+      this.terminals.positiveEnd,
+      this.terminals.negativeStart,
+      this.terminals.negativeEnd,
+    ]
+    const containedTerminals = allTerminals.filter(
+      (terminal) =>
+        terminal.layer === layer &&
+        this.pointIsInsideObstacle(terminal, obstacle, 1e-9, false),
+    )
+    if (containedTerminals.length !== 1) return false
+    const containedTerminal = containedTerminals[0]!
+    const allowedTerminals: PcbTraceWireRoutePoint[] = []
+    if (terminalEscape.member !== "negative") {
+      if (terminalEscape.ends !== "end") {
+        allowedTerminals.push(this.terminals.positiveStart)
+      }
+      if (terminalEscape.ends !== "start") {
+        allowedTerminals.push(this.terminals.positiveEnd)
+      }
+    }
+    if (terminalEscape.member !== "positive") {
+      if (terminalEscape.ends !== "end") {
+        allowedTerminals.push(this.terminals.negativeStart)
+      }
+      if (terminalEscape.ends !== "start") {
+        allowedTerminals.push(this.terminals.negativeEnd)
+      }
+    }
+    return allowedTerminals.includes(containedTerminal)
+  }
+
   private pointIsInsideObstacle(
     point: Point,
     obstacle: PcbRoutingObstacle,
     clearance: number,
+    includeObstacleClearance = true,
   ): boolean {
+    const effectiveClearance =
+      (includeObstacleClearance ? (obstacle.clearance ?? 0) : 0) + clearance
     if (obstacle.type === "circle") {
       return (
         Math.hypot(point.x - obstacle.center.x, point.y - obstacle.center.y) <=
-        obstacle.radius + (obstacle.clearance ?? 0) + clearance
+        obstacle.radius + effectiveClearance
       )
     }
     const rotationRadians = ((obstacle.ccwRotationDegrees ?? 0) * Math.PI) / 180
@@ -281,10 +335,8 @@ export class DifferentialPairDrcChecker {
     const localX = relativeX * cosine + relativeY * sine
     const localY = -relativeX * sine + relativeY * cosine
     return (
-      Math.abs(localX) <=
-        obstacle.width / 2 + (obstacle.clearance ?? 0) + clearance &&
-      Math.abs(localY) <=
-        obstacle.height / 2 + (obstacle.clearance ?? 0) + clearance
+      Math.abs(localX) <= obstacle.width / 2 + effectiveClearance &&
+      Math.abs(localY) <= obstacle.height / 2 + effectiveClearance
     )
   }
 

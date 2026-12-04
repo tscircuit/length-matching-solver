@@ -51,23 +51,61 @@ export const validateDifferentialPairCandidate = ({
   ): Array<{
     start: PcbTraceWireRoutePoint
     end: PcbTraceWireRoutePoint
+    startIndex: number
+    endIndex: number
   }> => {
     const segments: Array<{
       start: PcbTraceWireRoutePoint
       end: PcbTraceWireRoutePoint
+      startIndex: number
+      endIndex: number
     }> = []
-    let lastWire: PcbTraceWireRoutePoint | undefined
-    for (const routePoint of route) {
+    let lastWire: { point: PcbTraceWireRoutePoint; index: number } | undefined
+    for (
+      let routePointIndex = 0;
+      routePointIndex < route.length;
+      routePointIndex++
+    ) {
+      const routePoint = route[routePointIndex]!
       if (routePoint.route_type === "via") {
         lastWire = undefined
       } else if (routePoint.route_type === "wire") {
-        if (lastWire && lastWire.layer === routePoint.layer) {
-          segments.push({ start: lastWire, end: routePoint })
+        if (lastWire && lastWire.point.layer === routePoint.layer) {
+          segments.push({
+            start: lastWire.point,
+            end: routePoint,
+            startIndex: lastWire.index,
+            endIndex: routePointIndex,
+          })
         }
-        lastWire = routePoint
+        lastWire = { point: routePoint, index: routePointIndex }
       }
     }
     return segments
+  }
+  const getTerminalEscape = (
+    segment: {
+      start: PcbTraceWireRoutePoint
+      end: PcbTraceWireRoutePoint
+      startIndex: number
+      endIndex: number
+    },
+    routeLength: number,
+    member: "positive" | "negative",
+  ): {
+    member: "positive" | "negative"
+    ends: "start" | "end" | "both"
+  } | null => {
+    const touchesStart = Boolean(
+      segment.start.is_terminal_escape && segment.startIndex <= 1,
+    )
+    const touchesEnd = Boolean(
+      segment.end.is_terminal_escape && segment.endIndex >= routeLength - 2,
+    )
+    if (touchesStart && touchesEnd) return { member, ends: "both" }
+    if (touchesStart) return { member, ends: "start" }
+    if (touchesEnd) return { member, ends: "end" }
+    return null
   }
   const positiveSegments = getWireSegments(candidate.positiveRoute)
   const negativeSegments = getWireSegments(candidate.negativeRoute)
@@ -76,9 +114,10 @@ export const validateDifferentialPairCandidate = ({
     const violation = drcChecker.getTraceSegmentViolation(
       positiveSegment.start,
       positiveSegment.end,
-      Boolean(
-        positiveSegment.start.is_terminal_escape ||
-          positiveSegment.end.is_terminal_escape,
+      getTerminalEscape(
+        positiveSegment,
+        candidate.positiveRoute.length,
+        "positive",
       ),
     )
     if (violation) {
@@ -89,9 +128,10 @@ export const validateDifferentialPairCandidate = ({
     const violation = drcChecker.getTraceSegmentViolation(
       negativeSegment.start,
       negativeSegment.end,
-      Boolean(
-        negativeSegment.start.is_terminal_escape ||
-          negativeSegment.end.is_terminal_escape,
+      getTerminalEscape(
+        negativeSegment,
+        candidate.negativeRoute.length,
+        "negative",
       ),
     )
     if (violation) {

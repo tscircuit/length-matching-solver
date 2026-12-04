@@ -111,19 +111,19 @@ export const findCoupledPath = ({
     start: Point,
     end: Point,
     layer: PcbLayer,
-    isTerminalEscape = false,
+    terminalEnds: "start" | "end" | "both" | null = null,
   ): boolean => {
     const laneOffset = getLaneOffsetForSegment(start, end)
     const positiveViolation = drcChecker.getTraceSegmentViolation(
       makeWire(start, 1, laneOffset, layer, geometry.positiveWidth),
       makeWire(end, 1, laneOffset, layer, geometry.positiveWidth),
-      isTerminalEscape,
+      terminalEnds ? { member: "positive", ends: terminalEnds } : null,
     )
     if (positiveViolation) return false
     const negativeViolation = drcChecker.getTraceSegmentViolation(
       makeWire(start, -1, laneOffset, layer, geometry.negativeWidth),
       makeWire(end, -1, laneOffset, layer, geometry.negativeWidth),
-      isTerminalEscape,
+      terminalEnds ? { member: "negative", ends: terminalEnds } : null,
     )
     if (negativeViolation) return false
     const pairEnvelopeWidth =
@@ -142,7 +142,7 @@ export const findCoupledPath = ({
         width: pairEnvelopeWidth,
         layer,
       },
-      isTerminalEscape,
+      terminalEnds ? { member: "pair", ends: terminalEnds } : null,
     )
   }
   const isViaPairValid = (
@@ -273,7 +273,7 @@ export const findCoupledPath = ({
       geometry.startMidpoint,
       geometry.endMidpoint,
       geometry.startLayer,
-      true,
+      "both",
     )
   ) {
     return {
@@ -302,7 +302,7 @@ export const findCoupledPath = ({
           geometry.startMidpoint,
           gridPoint,
           geometry.startLayer,
-          true,
+          "start",
         )
       ) {
         continue
@@ -342,7 +342,7 @@ export const findCoupledPath = ({
           currentState,
           geometry.endMidpoint,
           geometry.endLayer,
-          true,
+          "end",
         )
       ) {
         return {
