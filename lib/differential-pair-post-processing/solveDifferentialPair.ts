@@ -246,7 +246,7 @@ export const solveDifferentialPair = ({
     params,
     positiveOriginal,
     negativeOriginal,
-    [positiveStart, positiveEnd, negativeStart, negativeEnd],
+    { positiveStart, positiveEnd, negativeStart, negativeEnd },
     transactionalPcbTraces,
     transactionalPcbVias,
   )
