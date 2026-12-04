@@ -90,6 +90,23 @@ export const isCandidateGeometryValid = (input: {
       point.y - (start.y + progress * dy),
     )
   }
+  const sameRoutePoint = (a: RoutePoint, b: RoutePoint): boolean =>
+    a.z === b.z && Math.hypot(a.x - b.x, a.y - b.y) <= 1e-8
+  const meanderStart = input.meanderPoints[0]
+  const meanderEnd = input.meanderPoints[input.meanderPoints.length - 1]
+  const isReplacedSegment = (
+    otherRoute: HighDensityRoute,
+    otherStart: RoutePoint,
+    otherEnd: RoutePoint,
+  ): boolean => {
+    if (otherRoute !== input.route || !meanderStart || !meanderEnd) return false
+    return (
+      (sameRoutePoint(otherStart, meanderStart) &&
+        sameRoutePoint(otherEnd, meanderEnd)) ||
+      (sameRoutePoint(otherStart, meanderEnd) &&
+        sameRoutePoint(otherEnd, meanderStart))
+    )
+  }
   const hasNewGeometry = input.meanderPoints.some(
     (point) =>
       !input.route.route.slice(1).some((end, i): boolean => {
@@ -208,7 +225,7 @@ export const isCandidateGeometryValid = (input: {
         )
           return false
       }
-      if (sameConnection) continue
+      if (sameConnection && !hasNewGeometry) continue
       for (
         let otherIndex = 0;
         otherIndex < otherRoute.route.length - 1;
@@ -217,6 +234,11 @@ export const isCandidateGeometryValid = (input: {
         const otherStart = otherRoute.route[otherIndex]!
         const otherEnd = otherRoute.route[otherIndex + 1]!
         if (start.z !== otherStart.z || start.z !== otherEnd.z) continue
+        if (
+          sameConnection &&
+          isReplacedSegment(otherRoute, otherStart, otherEnd)
+        )
+          continue
         const radius = otherRoute.traceThickness / 2
         if (
           Math.max(otherStart.x, otherEnd.x) + radius < minSegmentX ||
