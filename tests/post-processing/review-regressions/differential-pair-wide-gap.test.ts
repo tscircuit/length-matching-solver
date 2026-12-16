@@ -12,21 +12,20 @@ test("routes a USB pair between two SOIC-8 chips", async () => {
   )
   const params: PostProcessingSolverParams = await Bun.file(fixtureUrl).json()
   const solver = new PostProcessingSolver(params)
+  solver.solve()
 
-  // BUG: the 45-degree step rejects a valid pair with a 1.25 mm gap.
-  expect(() => solver.solve()).toThrow("produced invalid complete copper")
-
+  expect(solver.getOutput().postProcessingErrors).toEqual([])
   await expect({
-    ...solver.visualize(),
+    ...solver.finalVisualize()!,
     texts: [
       { x: -9, y: 0, text: "U1", fontSize: 1 },
       { x: 9, y: 0, text: "U2", fontSize: 1 },
       {
         x: 0,
         y: 7,
-        text: "BUG: expected 2 wires from U1 to U2, got 0",
+        text: "2 wires from U1 to U2",
         fontSize: 1,
-        color: "#b91c1c",
+        color: "#166534",
       },
     ],
   }).toMatchGraphicsSvg(import.meta.path, { backgroundColor: "white" })

@@ -167,13 +167,8 @@ export const simplifyDifferentialPairTo45Degrees = (input: {
   )
   const initialMinimumInteriorPairEdgeGap =
     getMinimumInteriorPairEdgeGap(output)
-  const preferredMaximumCenterSpacing =
-    input.pair.maximumCenterlineDistance ??
-    1 + initialFirst.width / 2 + initialSecond.width / 2
-  const maximumInteriorPairSeparation = Math.min(
-    getMaximumInteriorPairSeparation(output),
-    preferredMaximumCenterSpacing,
-  )
+  // The rerouter already chose this spacing. Smoothing must not widen it.
+  const maximumInteriorPairSeparation = getMaximumInteriorPairSeparation(output)
   const validatePair = (traces: SimplifiedPcbTraces): boolean => {
     if (!validatePairGeometry(traces)) return false
     if (
