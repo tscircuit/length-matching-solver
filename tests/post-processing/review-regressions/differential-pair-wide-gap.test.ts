@@ -20,7 +20,7 @@ test("routes a USB pair between two SOIC-8 chips", async () => {
       {
         x: 0,
         y: 7,
-        text: "Both wires returned",
+        text: "2 wires from U1 to U2",
         fontSize: 1,
         color: "#166534",
       },
