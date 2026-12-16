@@ -6,7 +6,10 @@ import {
 
 test("routes a USB pair between two SOIC-8 chips", async () => {
   // Pipeline9's post-processing input for two chips and one <differentialpair>.
-  const fixtureUrl = new URL("../fixtures/soic8-usb-pair.json", import.meta.url)
+  const fixtureUrl = new URL(
+    "../../../fixtures/differential-pair-wide-gap/differential-pair-wide-gap.json",
+    import.meta.url,
+  )
   const params: PostProcessingSolverParams = await Bun.file(fixtureUrl).json()
   const solver = new PostProcessingSolver(params)
 
