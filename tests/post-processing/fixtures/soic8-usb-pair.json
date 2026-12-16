@@ -1,0 +1,300 @@
+{
+  "hdRoutes": [
+    {
+      "connectionName": "USB_DP",
+      "traceThickness": 0.15,
+      "viaDiameter": 0.3,
+      "vias": [],
+      "route": [
+        {
+          "x": -11.15,
+          "y": 1.905,
+          "z": 0
+        },
+        {
+          "x": -10.62,
+          "y": 2.435,
+          "z": 0
+        },
+        {
+          "x": 6.32,
+          "y": 2.435,
+          "z": 0
+        },
+        {
+          "x": 6.85,
+          "y": 1.905,
+          "z": 0
+        }
+      ]
+    },
+    {
+      "connectionName": "USB_DM",
+      "traceThickness": 0.15,
+      "viaDiameter": 0.3,
+      "vias": [],
+      "route": [
+        {
+          "x": -11.15,
+          "y": 0.635,
+          "z": 0
+        },
+        {
+          "x": -10.664,
+          "y": 1.121,
+          "z": 0
+        },
+        {
+          "x": 6.302,
+          "y": 1.121,
+          "z": 0
+        },
+        {
+          "x": 6.364,
+          "y": 1.121,
+          "z": 0
+        },
+        {
+          "x": 6.85,
+          "y": 0.635,
+          "z": 0
+        }
+      ]
+    }
+  ],
+  "differentialPairs": [
+    {
+      "connectionNames": [
+        "USB_DP",
+        "USB_DM"
+      ],
+      "lengthTolerance": 0.1
+    }
+  ],
+  "obstacles": [
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -11.15,
+        "y": 1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": [
+        "USB_DP"
+      ]
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -11.15,
+        "y": 0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": [
+        "USB_DM"
+      ]
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -11.15,
+        "y": -0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -11.15,
+        "y": -1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -6.85,
+        "y": -1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -6.85,
+        "y": -0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -6.85,
+        "y": 0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": -6.85,
+        "y": 1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 6.85,
+        "y": 1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": [
+        "USB_DP"
+      ]
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 6.85,
+        "y": 0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": [
+        "USB_DM"
+      ]
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 6.85,
+        "y": -0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 6.85,
+        "y": -1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 11.15,
+        "y": -1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 11.15,
+        "y": -0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 11.15,
+        "y": 0.635
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    },
+    {
+      "type": "rect",
+      "layers": [
+        "top"
+      ],
+      "center": {
+        "x": 11.15,
+        "y": 1.905
+      },
+      "width": 1,
+      "height": 0.6,
+      "connectedTo": []
+    }
+  ],
+  "bounds": {
+    "minX": -14,
+    "maxX": 14,
+    "minY": -5,
+    "maxY": 6
+  },
+  "layerCount": 4,
+  "minTraceToPadEdgeClearance": 0.1
+}
