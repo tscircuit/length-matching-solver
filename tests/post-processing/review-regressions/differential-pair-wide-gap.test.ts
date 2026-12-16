@@ -8,6 +8,7 @@ import { buildObstacleGraphics } from "../../../lib/length-matching/visualizatio
 import { buildRouteGraphics } from "../../../lib/length-matching/visualization/build-route-graphics"
 import { createLengthMatchingColorTheme } from "../../../lib/length-matching/visualization/color-theme"
 import type { LengthMatchingGraphics } from "../../../lib/length-matching/visualization/types"
+import { getRouteLength } from "../../../lib/route-geometry"
 
 test("couples a pair between two SOIC-8 chips that face the same way", async (): Promise<void> => {
   // DP and DM are pins 1 and 2 of both chips, as captured from Pipeline9.
@@ -51,10 +52,11 @@ test("couples a pair between two SOIC-8 chips that face the same way", async ():
     layerCount: 4,
     minTraceToPadEdgeClearance: 0.1,
   })
-  // BUG: the rerouted pair has a 1.25 mm gap, which the 45-degree step rejects
-  // before changing anything. Expected: the pair is returned.
-  expect(() => solver.solve()).toThrow("produced invalid complete copper")
-  const hdRoutes = solver.solved ? solver.getOutput().hdRoutes : []
+  solver.solve()
+  const { hdRoutes, postProcessingErrors } = solver.getOutput()
+  expect(postProcessingErrors).toEqual([])
+  const [dpLength, dmLength] = hdRoutes.map(getRouteLength)
+  expect(Math.abs(dpLength! - dmLength!)).toBeLessThanOrEqual(0.1)
 
   const theme = createLengthMatchingColorTheme({
     DP: "#1d4ed8",
