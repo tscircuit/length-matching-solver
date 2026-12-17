@@ -1,3 +1,4 @@
+import { getTerminalTies } from "../geometry/getTerminalTies"
 import type { DifferentialPair, SimplifiedPcbTrace } from "../../types"
 import { DifferentialPairRoutingError } from "../errors/DifferentialPairRoutingError"
 import type { PostProcessingGridConfig } from "../types"
@@ -301,10 +302,7 @@ export class DifferentialPairRoutingSession {
     const terminalFanout = inlineStart && inlineEnd
     const spineDirection = { x: normal.y, y: -normal.x }
     const context: CandidateGeometryContext = {
-      immutableTraces: this.input.traces.filter(
-        (_, index) =>
-          index !== firstMatches[0]!.index && index !== secondMatches[0]!.index,
-      ),
+      immutableTraces: this.input.traces.filter((t) => t !== first.source && t !== second.source),
       obstacles: this.input.obstacles,
       bounds: this.input.bounds,
       layerCount: this.input.layerCount,
@@ -319,8 +317,9 @@ export class DifferentialPairRoutingSession {
       ),
     })
     const { maxUncoupledLength } = this.input.pair
+    const terminalTies = getTerminalTies(first, second, context.immutableTraces)
     const modes: ("forward" | "fanout")[] = []
-    if (search === "fanout" || maxUncoupledLength !== undefined) {
+    if (search === "fanout" || maxUncoupledLength !== undefined || terminalTies.length) {
       modes.push("fanout")
     } else {
       modes.push("forward")
@@ -352,6 +351,7 @@ export class DifferentialPairRoutingSession {
           ) =>
             createSearchGeometryValidator({
               ...context,
+              terminalTies,
               start: searchStart,
               end: searchEnd,
               firstConnectionName: first.source.connection_name,

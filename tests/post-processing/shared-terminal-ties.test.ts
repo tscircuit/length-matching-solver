@@ -19,6 +19,13 @@ test("couples only the trunks when each lane shares a port with a tie", () => {
       vias: [],
     })
   }
+  // Coincident copper alone must never grant the clearance exception.
+  const unrelated = structuredClone(params)
+  unrelated.hdRoutes[2]!.startPcbPortId = "different_port"
+  const blocked = new PostProcessingSolver(unrelated)
+  blocked.solve()
+  expect(blocked.getOutput().postProcessingErrors.length).toBeGreaterThan(0)
+
   const solver = new PostProcessingSolver(params)
   solver.solve()
   const { hdRoutes, postProcessingErrors } = solver.getOutput()
