@@ -44,7 +44,14 @@ export const getTraceCopperGeometry = (
           layer: entry.layer,
           width: Math.max(current.width, entry.width),
           connectionName: trace.connection_name,
-          terminal: null,
+          terminal:
+            index === 1
+              ? trace.route.length === 2
+                ? "both"
+                : "start"
+              : index === trace.route.length - 1
+                ? "end"
+                : null,
         })
       current = entry
       continue

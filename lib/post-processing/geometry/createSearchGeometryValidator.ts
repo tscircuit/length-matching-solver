@@ -1,3 +1,4 @@
+import type { getTerminalTies } from "./getTerminalTies"
 import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
 import { getMinimumSegmentDistance } from "../../route-geometry"
 import type { Obstacle, SimplifiedPcbTrace } from "../../types"
@@ -24,6 +25,7 @@ export type SearchGeometryValidator = {
 
 /** Build a conservative, reusable collision checker for coupled spine search. */
 export const createSearchGeometryValidator = (input: {
+  terminalTies?: ReturnType<typeof getTerminalTies>
   immutableTraces: SimplifiedPcbTrace[]
   obstacles: Obstacle[]
   bounds: { minX: number; maxX: number; minY: number; maxY: number }
@@ -314,6 +316,11 @@ export const createSearchGeometryValidator = (input: {
         return false
     }
     for (const other of immutableSegmentsByLayer[layerIndex]!) {
+      if (
+        segment.terminal &&
+        input.terminalTies?.some((tie) => tie(segment, other))
+      )
+        continue
       const required =
         segment.width / 2 +
         other.width / 2 +
