@@ -1,4 +1,5 @@
-import type { Point } from "../model/internal-types"
+import type { CandidateGeometryContext } from "../geometry/validateCandidateGeometry"
+import type { ParsedTrace, Point } from "../model/internal-types"
 
 export type CoupledPathPoint = Point & { layer: string }
 
@@ -20,4 +21,17 @@ export type CoupledPathSearchInput = {
     toLayer: string,
     direction: Point,
   ) => boolean
+}
+
+export type PreparedPair = {
+  first: ParsedTrace
+  second: ParsedTrace
+  reverseSecond: boolean
+  terminalFanout: boolean
+  context: CandidateGeometryContext
+  attempts: Array<{
+    edgeGap: number
+    side: 1 | -1
+    input: CoupledPathSearchInput
+  }>
 }

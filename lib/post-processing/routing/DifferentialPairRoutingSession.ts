@@ -23,23 +23,14 @@ import {
 import { IncrementalCoupledPathSearch } from "./IncrementalCoupledPathSearch"
 import { resolvePostProcessingGridConfig } from "./resolvePostProcessingGridConfig"
 import { resolveTerminalFanoutStation } from "./resolveTerminalFanoutStation"
-import type { CoupledPathPoint, CoupledPathSearchInput } from "./types"
+import type {
+  CoupledPathPoint,
+  CoupledPathSearchInput,
+  PreparedPair,
+} from "./types"
 
 const EDGE_GAP_SAMPLES = [0.75, 0.5, 1, 0.25, 1.25]
 const CENTERLINE_DISTANCE_PENALTY_PER_MM = 100
-
-type PreparedPair = {
-  first: ParsedTrace
-  second: ParsedTrace
-  reverseSecond: boolean
-  terminalFanout: boolean
-  context: CandidateGeometryContext
-  attempts: Array<{
-    edgeGap: number
-    side: 1 | -1
-    input: CoupledPathSearchInput
-  }>
-}
 
 export type DifferentialPairRoutingInput = {
   pair: DifferentialPair
@@ -302,7 +293,9 @@ export class DifferentialPairRoutingSession {
     const terminalFanout = inlineStart && inlineEnd
     const spineDirection = { x: normal.y, y: -normal.x }
     const context: CandidateGeometryContext = {
-      immutableTraces: this.input.traces.filter((t) => t !== first.source && t !== second.source),
+      immutableTraces: this.input.traces.filter(
+        (t) => t !== first.source && t !== second.source,
+      ),
       obstacles: this.input.obstacles,
       bounds: this.input.bounds,
       layerCount: this.input.layerCount,
@@ -319,7 +312,11 @@ export class DifferentialPairRoutingSession {
     const { maxUncoupledLength } = this.input.pair
     const terminalTies = getTerminalTies(first, second, context.immutableTraces)
     const modes: ("forward" | "fanout")[] = []
-    if (search === "fanout" || maxUncoupledLength !== undefined || terminalTies.length) {
+    if (
+      search === "fanout" ||
+      maxUncoupledLength !== undefined ||
+      terminalTies.length
+    ) {
       modes.push("fanout")
     } else {
       modes.push("forward")

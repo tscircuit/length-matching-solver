@@ -316,7 +316,10 @@ export const createSearchGeometryValidator = (input: {
         return false
     }
     for (const other of immutableSegmentsByLayer[layerIndex]!) {
-      if (segment.terminal && input.terminalTies?.some((tie) => tie(segment, other)))
+      if (
+        segment.terminal &&
+        input.terminalTies?.some((tie) => tie(segment, other))
+      )
         continue
       const required =
         segment.width / 2 +

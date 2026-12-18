@@ -23,11 +23,12 @@ export const getTerminalTies = (
         [lane.endPortId, lane.points.at(-1)!],
       ] as const) {
         if (!id || !ports.includes(id)) continue
-        ties.push((segment, other) =>
-          segment.connectionName === lane.source.connection_name &&
-          other.connectionName === trace.connection_name &&
-          ((segment.start.x === point.x && segment.start.y === point.y) ||
-            (segment.end.x === point.x && segment.end.y === point.y)),
+        ties.push(
+          (segment, other) =>
+            segment.connectionName === lane.source.connection_name &&
+            other.connectionName === trace.connection_name &&
+            ((segment.start.x === point.x && segment.start.y === point.y) ||
+              (segment.end.x === point.x && segment.end.y === point.y)),
         )
       }
     }

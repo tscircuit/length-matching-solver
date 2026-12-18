@@ -3,7 +3,8 @@ import { PostProcessingSolver } from "../../lib"
 import { createPostProcessingTestParams } from "./createPostProcessingTestParams"
 
 test("couples only the trunks when each lane shares a port with a tie", () => {
-  const { simpleRouteJson: _fixture, ...params } = createPostProcessingTestParams()
+  const { simpleRouteJson: _fixture, ...params } =
+    createPostProcessingTestParams()
   const pair = params.differentialPairs[0]!
   pair.minimumCenterlineDistance = pair.maximumCenterlineDistance = 0.4
   for (const lane of params.hdRoutes.slice()) {
