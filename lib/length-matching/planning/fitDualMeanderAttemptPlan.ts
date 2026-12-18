@@ -20,7 +20,7 @@ export const fitDualMeanderAttemptPlan = (input: {
   config: Pick<
     DualMeanderPlanInput,
     | "lengthTolerance"
-    | "traces"
+    | "fixedCopperByLayer"
     | "obstacles"
     | "bounds"
     | "layerCount"

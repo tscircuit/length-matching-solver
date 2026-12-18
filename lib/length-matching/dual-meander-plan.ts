@@ -1,12 +1,8 @@
-import type {
-  HighDensityRoute,
-  Obstacle,
-  RoutePoint,
-  SimplifiedPcbTraces,
-} from "../types"
+import type { HighDensityRoute, Obstacle, RoutePoint } from "../types"
 import { getConnectionLength } from "./connection-routes"
 import { isCandidateGeometryValid } from "./geometry-validation"
 import type {
+  FixedCopperByLayer,
   RegressionAttempt,
   SegmentCandidate,
   ValidRegressionAttempt,
@@ -39,7 +35,7 @@ export type DualMeanderPlanInput = {
   lengthTolerance: number
   longerCandidates: SegmentCandidate[]
   shorterCandidates: SegmentCandidate[]
-  traces?: SimplifiedPcbTraces
+  fixedCopperByLayer: FixedCopperByLayer
   obstacles: Obstacle[]
   bounds?: { minX: number; maxX: number; minY: number; maxY: number }
   layerCount: number
@@ -193,7 +189,11 @@ export const selectDualMeanderPlan = (
     routes: HighDensityRoute[]
     config: Pick<
       DualMeanderPlanInput,
-      "traces" | "obstacles" | "bounds" | "layerCount" | "obstacleMargin"
+      | "fixedCopperByLayer"
+      | "obstacles"
+      | "bounds"
+      | "layerCount"
+      | "obstacleMargin"
     >
   }): boolean => {
     const route = input.routes[input.attempt.routeIndex]
@@ -217,7 +217,7 @@ export const selectDualMeanderPlan = (
     config: Pick<
       DualMeanderPlanInput,
       | "lengthTolerance"
-      | "traces"
+      | "fixedCopperByLayer"
       | "obstacles"
       | "bounds"
       | "layerCount"
@@ -253,7 +253,7 @@ export const selectDualMeanderPlan = (
   }
 
   const config = {
-    traces: input.traces,
+    fixedCopperByLayer: input.fixedCopperByLayer,
     obstacles: input.obstacles,
     bounds: input.bounds,
     layerCount: input.layerCount,

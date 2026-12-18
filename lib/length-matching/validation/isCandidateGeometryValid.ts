@@ -1,5 +1,3 @@
-import { getTraceCopperGeometry } from "../../post-processing/model/getTraceCopperGeometry"
-import { getLayerName } from "../../post-processing/geometry/getLayerName"
 import { getMinimumSegmentDistance } from "../../route-geometry"
 import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
 import type {
@@ -9,12 +7,15 @@ import type {
   SimplifiedPcbTraces,
 } from "../../types"
 import { getLogicalConnectionName } from "../connection-routes"
+import type { FixedCopperByLayer } from "../internal-types"
+import { createFixedCopperByLayer } from "./createFixedCopperByLayer"
 
 /** Check candidate bounds, obstacle clearance, and clearance from other connections. */
 export const isCandidateGeometryValid = (input: {
   route: HighDensityRoute
   meanderPoints: RoutePoint[]
   routedRoutes: HighDensityRoute[]
+  fixedCopperByLayer?: FixedCopperByLayer
   traces?: SimplifiedPcbTraces
   obstacles: Obstacle[]
   bounds?: { minX: number; maxX: number; minY: number; maxY: number }
@@ -90,45 +91,59 @@ export const isCandidateGeometryValid = (input: {
       point.y - (start.y + progress * dy),
     )
   }
+  const isOnOriginalSegment = (start: RoutePoint, end: RoutePoint): boolean => {
+    const originalPoints = input.route.route
+    if (start.z !== end.z) return false
+    for (let index = 0; index < originalPoints.length - 1; index++) {
+      const originalStart = originalPoints[index]!
+      const originalEnd = originalPoints[index + 1]!
+      if (
+        originalStart.z === start.z &&
+        originalEnd.z === start.z &&
+        pointToSegmentDistance(start, originalStart, originalEnd) <= 1e-9 &&
+        pointToSegmentDistance(end, originalStart, originalEnd) <= 1e-9
+      )
+        return true
+    }
+    return false
+  }
   const hasNewGeometry = input.meanderPoints.some(
-    (point) =>
-      !input.route.route.slice(1).some((end, i): boolean => {
-        const start = input.route.route[i]!
-        return (
-          start.z === point.z &&
-          end.z === point.z &&
-          pointToSegmentDistance(point, start, end) <= 1e-9
-        )
-      }),
+    (point) => !isOnOriginalSegment(point, point),
   )
-  const traceCopperGeometry = (input.traces ?? []).map((trace) =>
-    getTraceCopperGeometry(trace, input.layerCount),
-  )
+  const resolvedFixedCopperByLayer =
+    input.fixedCopperByLayer ??
+    (input.traces
+      ? createFixedCopperByLayer(input.traces, input.layerCount)
+      : undefined)
   const connectionName = getLogicalConnectionName(input.route)
   const obstacleMargin = input.route.traceThickness / 2 + input.obstacleMargin
+  const meanderXs = input.meanderPoints.map((point) => point.x)
+  const meanderYs = input.meanderPoints.map((point) => point.y)
+  const minMeanderX = Math.min(...meanderXs) - obstacleMargin
+  const maxMeanderX = Math.max(...meanderXs) + obstacleMargin
+  const minMeanderY = Math.min(...meanderYs) - obstacleMargin
+  const maxMeanderY = Math.max(...meanderYs) + obstacleMargin
+  // Scan every obstacle once per candidate instead of once per segment.
+  const nearbyObstacles = input.obstacles.filter(
+    ({ center, width, height }) =>
+      !(
+        center.x + width / 2 < minMeanderX ||
+        center.x - width / 2 > maxMeanderX ||
+        center.y + height / 2 < minMeanderY ||
+        center.y - height / 2 > maxMeanderY
+      ),
+  )
   for (let index = 0; index < input.meanderPoints.length - 1; index++) {
     const start = input.meanderPoints[index]!
     const end = input.meanderPoints[index + 1]!
     // A replacement includes unchanged straight leads. Preserve their existing
     // clearance state; only newly introduced copper is subject to this check.
-    const isRetainedSegment = input.route.route
-      .slice(1)
-      .some((originalEnd, i): boolean => {
-        const originalStart = input.route.route[i]!
-        return (
-          start.z === end.z &&
-          originalStart.z === start.z &&
-          originalEnd.z === end.z &&
-          pointToSegmentDistance(start, originalStart, originalEnd) <= 1e-9 &&
-          pointToSegmentDistance(end, originalStart, originalEnd) <= 1e-9
-        )
-      })
-    if (hasNewGeometry && isRetainedSegment) continue
+    if (hasNewGeometry && isOnOriginalSegment(start, end)) continue
     const minSegmentX = Math.min(start.x, end.x) - obstacleMargin
     const maxSegmentX = Math.max(start.x, end.x) + obstacleMargin
     const minSegmentY = Math.min(start.y, end.y) - obstacleMargin
     const maxSegmentY = Math.max(start.y, end.y) + obstacleMargin
-    for (const obstacle of input.obstacles) {
+    for (const obstacle of nearbyObstacles) {
       if (
         obstacle.center.x + obstacle.width / 2 < minSegmentX ||
         obstacle.center.x - obstacle.width / 2 > maxSegmentX ||
@@ -147,10 +162,9 @@ export const isCandidateGeometryValid = (input: {
       if (segmentTouchesInflatedObstacle(start, end, obstacle, obstacleMargin))
         return false
     }
-    const layer = getLayerName(start.z, input.layerCount)
-    for (const { segments, vias } of traceCopperGeometry) {
-      for (const segment of segments) {
-        if (segment.layer !== layer) continue
+    const fixedCopper = resolvedFixedCopperByLayer?.[start.z]
+    if (fixedCopper) {
+      for (const segment of fixedCopper.segments) {
         const radius = segment.width / 2
         if (
           Math.max(segment.start.x, segment.end.x) + radius < minSegmentX ||
@@ -165,8 +179,7 @@ export const isCandidateGeometryValid = (input: {
         )
           return false
       }
-      for (const via of vias) {
-        if (!via.layers.includes(layer)) continue
+      for (const via of fixedCopper.vias) {
         const radius = via.diameter / 2
         if (
           via.x + radius < minSegmentX ||
