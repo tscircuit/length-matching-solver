@@ -16,17 +16,15 @@ import type {
 import { parseSimplifiedPcbTrace } from "../model/parseSimplifiedPcbTrace"
 import { createCoupledPairCandidate } from "./createCoupledPairCandidate"
 import { getCenterlineDistanceSamples } from "./getCenterlineDistanceSamples"
-import {
-  getForwardPairSearchStart,
-  MAX_START_TERMINAL_TURN_DEGREES,
-} from "./getForwardPairSearchStart"
+import { getForwardPairSearchStart } from "./getForwardPairSearchStart"
 import { IncrementalCoupledPathSearch } from "./IncrementalCoupledPathSearch"
 import { resolvePostProcessingGridConfig } from "./resolvePostProcessingGridConfig"
-import { resolveTerminalFanoutStation } from "./resolveTerminalFanoutStation"
+import { getTerminalEscape } from "./getTerminalEscape"
 import type {
   CoupledPathPoint,
   CoupledPathSearchInput,
   PreparedPair,
+  FanoutBends,
 } from "./types"
 
 const EDGE_GAP_SAMPLES = [0.75, 0.5, 1, 0.25, 1.25]
@@ -147,6 +145,7 @@ export class DifferentialPairRoutingSession {
         attempt.edgeGap + prepared.first.width / 2 + prepared.second.width / 2,
       edgeGap: attempt.edgeGap,
       side: attempt.side,
+      bends: attempt.bends,
       layerCount: this.input.layerCount,
       terminalFanout: prepared.terminalFanout,
     })
@@ -310,7 +309,10 @@ export class DifferentialPairRoutingSession {
       ),
     })
     const { maxUncoupledLength } = this.input.pair
-    const terminalTies = getTerminalTies(first, second, context.immutableTraces)
+    const terminalTies = getTerminalTies(
+      [first, second],
+      context.immutableTraces,
+    )
     const modes: ("forward" | "fanout")[] = []
     if (
       search === "fanout" ||
@@ -342,6 +344,7 @@ export class DifferentialPairRoutingSession {
       })
       return sides.flatMap((side) =>
         modes.flatMap((mode) => {
+          const bends: FanoutBends = {}
           const createValidator = (
             searchStart: CoupledPathPoint,
             searchEnd: CoupledPathPoint,
@@ -353,10 +356,10 @@ export class DifferentialPairRoutingSession {
               end: searchEnd,
               firstConnectionName: first.source.connection_name,
               secondConnectionName: second.source.connection_name,
-              firstStartTerminal: firstStart,
-              firstEndTerminal: firstEnd,
-              secondStartTerminal: secondStart,
-              secondEndTerminal: secondEnd,
+              firstStartTerminal: bends.start?.[0] ?? firstStart,
+              firstEndTerminal: bends.end?.[0] ?? firstEnd,
+              secondStartTerminal: bends.start?.[1] ?? secondStart,
+              secondEndTerminal: bends.end?.[1] ?? secondEnd,
               firstWidth: first.width,
               secondWidth: second.width,
               firstViaDiameter:
@@ -382,56 +385,35 @@ export class DifferentialPairRoutingSession {
             })
           }
           if (!terminalFanout && mode === "fanout") {
-            const terminalValidator = createValidator(start, end)
-            const resolvedStart = resolveTerminalFanoutStation({
-              anchor: start,
-              escapeDirection: spineDirection,
-              pathDirection: spineDirection,
-              centerlineSpacing,
-              side,
-              lanes: [
-                { point: firstStart, polarity: 1 },
-                { point: secondStart, polarity: -1 },
-              ],
-              maxUncoupledLength,
-              availableTravelDistance: spineLength,
-              maximumTurnDegrees: MAX_START_TERMINAL_TURN_DEGREES,
-              searchStep: grid.innerGridStep,
-              isValid: (station) =>
-                terminalValidator.isTerminalFanoutValid(
-                  station,
-                  spineDirection,
-                  "start",
-                ),
-            })
-            if (!resolvedStart) return []
-            const resolvedEnd = resolveTerminalFanoutStation({
-              anchor: end,
-              escapeDirection: {
-                x: -spineDirection.x,
-                y: -spineDirection.y,
-              },
-              pathDirection: spineDirection,
-              centerlineSpacing,
-              side,
-              lanes: [
-                { point: firstEnd, polarity: 1 },
-                { point: secondEnd, polarity: -1 },
-              ],
-              maxUncoupledLength,
-              availableTravelDistance: spineLength,
-              maximumTurnDegrees: 45,
-              searchStep: grid.innerGridStep,
-              isValid: (station) =>
-                terminalValidator.isTerminalFanoutValid(
-                  station,
-                  spineDirection,
-                  "end",
-                ),
-            })
-            if (!resolvedEnd) return []
-            searchStart = resolvedStart
-            searchEnd = resolvedEnd
+            const directValidator = createValidator(start, end)
+            for (const terminal of ["start", "end"] as const) {
+              const isStart = terminal === "start"
+              const station = getTerminalEscape({
+                terminal,
+                anchor: isStart ? start : end,
+                points: isStart
+                  ? [firstStart, secondStart]
+                  : [firstEnd, secondEnd],
+                spineDirection,
+                normal,
+                centerlineSpacing,
+                side,
+                maxUncoupledLength,
+                spineLength,
+                searchStep: grid.innerGridStep,
+                bendDistance: terminalTies.length
+                  ? 3 * Math.max(first.width, second.width)
+                  : 0,
+                getValidator: (tips) => {
+                  if (!tips) return directValidator
+                  bends[terminal] = tips
+                  return createValidator(start, end)
+                },
+              })
+              if (!station) return []
+              if (isStart) searchStart = station
+              else searchEnd = station
+            }
             const coupledTravel =
               (searchEnd.x - searchStart.x) * spineDirection.x +
               (searchEnd.y - searchStart.y) * spineDirection.y
@@ -441,6 +423,7 @@ export class DifferentialPairRoutingSession {
           return [
             {
               edgeGap,
+              bends,
               side,
               input: {
                 start: searchStart,

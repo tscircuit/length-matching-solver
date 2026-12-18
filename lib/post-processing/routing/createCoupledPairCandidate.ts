@@ -5,7 +5,7 @@ import type {
 } from "../../types"
 import type { PairCandidate, ParsedTrace, Point } from "../model/internal-types"
 import { parseSimplifiedPcbTrace } from "../model/parseSimplifiedPcbTrace"
-import type { CoupledPathPoint } from "./types"
+import type { CoupledPathPoint, FanoutBends } from "./types"
 
 /** Convert a layered spine into two corresponding offset simplified traces. */
 export const createCoupledPairCandidate = (input: {
@@ -17,6 +17,7 @@ export const createCoupledPairCandidate = (input: {
   edgeGap: number
   side: 1 | -1
   layerCount: number
+  bends?: FanoutBends
   terminalFanout?: boolean
 }): PairCandidate | null => {
   const samePoint = (left: Point, right: Point): boolean =>
@@ -258,6 +259,16 @@ export const createCoupledPairCandidate = (input: {
   appendTerminal(routes[0], firstEnd)
   appendTerminal(routes[1], secondLogicalEnd)
 
+  for (const lane of [0, 1] as const) {
+    const route = routes[lane]
+    for (const side of ["start", "end"] as const) {
+      const bend = input.bends?.[side]?.[lane]
+      if (!bend) continue
+      const endpoint = side === "start" ? route[0] : route.at(-1)
+      if (endpoint?.route_type !== "wire") return null
+      route.splice(side === "start" ? 1 : -1, 0, { ...endpoint, ...bend })
+    }
+  }
   if (input.reverseSecond) {
     routes[1] = routes[1]
       .reverse()
@@ -298,7 +309,10 @@ export const createCoupledPairCandidate = (input: {
     secondParsed,
     edgeGap: input.edgeGap,
     centerlineDistance: input.centerlineSpacing,
-    bendCount: Math.max(0, input.path.length - viaPairCount - 2),
+    bendCount:
+      Math.max(0, input.path.length - viaPairCount - 2) +
+      Number(!!input.bends?.start) +
+      Number(!!input.bends?.end),
     viaPairCount,
   }
 }

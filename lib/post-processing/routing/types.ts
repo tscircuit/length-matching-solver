@@ -23,6 +23,8 @@ export type CoupledPathSearchInput = {
   ) => boolean
 }
 
+export type FanoutBends = { start?: Point[]; end?: Point[] }
+
 export type PreparedPair = {
   first: ParsedTrace
   second: ParsedTrace
@@ -30,6 +32,7 @@ export type PreparedPair = {
   terminalFanout: boolean
   context: CandidateGeometryContext
   attempts: Array<{
+    bends?: FanoutBends
     edgeGap: number
     side: 1 | -1
     input: CoupledPathSearchInput

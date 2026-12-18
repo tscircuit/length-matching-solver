@@ -26,7 +26,7 @@ export const validateCandidateGeometry = (
   second: ParsedTrace,
   context: CandidateGeometryContext,
 ): boolean => {
-  const terminalTies = getTerminalTies(first, second, context.immutableTraces)
+  const terminalTies = getTerminalTies([first, second], context.immutableTraces)
   const EPSILON = 1e-7
 
   const rotateIntoObstacle = (point: Point, obstacle: Obstacle): Point => {
