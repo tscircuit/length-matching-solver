@@ -32,11 +32,7 @@ export const correctLengthSkew = ({
     : candidate.positiveRoute
   const requiredAddedLength = lengthDifference
 
-  for (
-    let routePointIndex = 1;
-    routePointIndex < shorterRoute.length - 2;
-    routePointIndex++
-  ) {
+  const getSegmentTuningSpec = (routePointIndex: number) => {
     const shorterStart = shorterRoute[routePointIndex]
     const shorterEnd = shorterRoute[routePointIndex + 1]
     const longerStart = longerRoute[routePointIndex]
@@ -53,94 +49,264 @@ export const correctLengthSkew = ({
       longerStart.is_terminal_escape ||
       longerEnd.is_terminal_escape
     ) {
-      continue
+      return null
     }
-    const segmentLength = Math.hypot(
-      shorterEnd.x - shorterStart.x,
-      shorterEnd.y - shorterStart.y,
+    const segmentVector = {
+      x: shorterEnd.x - shorterStart.x,
+      y: shorterEnd.y - shorterStart.y,
+    }
+    const segmentLength = Math.hypot(segmentVector.x, segmentVector.y)
+    if (segmentLength <= 1e-9) return null
+    const tangent = {
+      x: segmentVector.x / segmentLength,
+      y: segmentVector.y / segmentLength,
+    }
+    const startDelta = {
+      x: shorterStart.x - longerStart.x,
+      y: shorterStart.y - longerStart.y,
+    }
+    const endDelta = {
+      x: shorterEnd.x - longerEnd.x,
+      y: shorterEnd.y - longerEnd.y,
+    }
+    const midDelta = {
+      x: (startDelta.x + endDelta.x) / 2,
+      y: (startDelta.y + endDelta.y) / 2,
+    }
+    let outwardDirection = { x: -tangent.y, y: tangent.x }
+    const midNormalDot =
+      midDelta.x * outwardDirection.x + midDelta.y * outwardDirection.y
+    if (Math.abs(midNormalDot) <= 1e-9) return null
+    if (midNormalDot < 0) {
+      outwardDirection = { x: -outwardDirection.x, y: -outwardDirection.y }
+    }
+    const getMaxHeightForDelta = (delta: { x: number; y: number }): number => {
+      const normalComponent =
+        delta.x * outwardDirection.x + delta.y * outwardDirection.y
+      const tangentialSq = Math.max(
+        0,
+        delta.x ** 2 + delta.y ** 2 - normalComponent ** 2,
+      )
+      const remainingSq = params.maxCenterlineSpacing ** 2 - tangentialSq
+      if (remainingSq <= 0) return -1
+      return Math.sqrt(remainingSq) - normalComponent
+    }
+    const maximumTuningHeight = Math.min(
+      getMaxHeightForDelta(startDelta),
+      getMaxHeightForDelta(endDelta),
     )
-    const pairSeparation = Math.hypot(
-      shorterStart.x - longerStart.x,
-      shorterStart.y - longerStart.y,
-    )
-    const maximumTuningHeight = params.maxCenterlineSpacing - pairSeparation
     const minimumHalfPitch = Math.max(
       0.15,
       shorterStart.width + params.designRules.traceToTraceClearance,
     )
     const maximumToothCount = Math.floor(segmentLength / (minimumHalfPitch * 2))
-    if (
-      pairSeparation <= 1e-9 ||
-      maximumTuningHeight <= 1e-9 ||
-      maximumToothCount < 1
+    if (maximumTuningHeight <= 1e-9 || maximumToothCount < 1) return null
+    return {
+      routePointIndex,
+      shorterStart,
+      shorterEnd,
+      longerStart,
+      longerEnd,
+      segmentLength,
+      outwardDirection,
+      maximumTuningHeight,
+      maximumToothCount,
+    }
+  }
+
+  const buildInsertions = (
+    spec: NonNullable<ReturnType<typeof getSegmentTuningSpec>>,
+    toothCount: number,
+    tuningHeight: number,
+  ) => {
+    const shorterInsertions: PcbTraceWireRoutePoint[] = []
+    const longerInsertions: PcbTraceWireRoutePoint[] = []
+    for (
+      let halfToothIndex = 1;
+      halfToothIndex < toothCount * 2;
+      halfToothIndex++
     ) {
-      continue
+      const progress = halfToothIndex / (toothCount * 2)
+      const isToothPeak = halfToothIndex % 2 === 1
+      shorterInsertions.push({
+        route_type: "wire",
+        x:
+          spec.shorterStart.x +
+          (spec.shorterEnd.x - spec.shorterStart.x) * progress +
+          (isToothPeak ? spec.outwardDirection.x * tuningHeight : 0),
+        y:
+          spec.shorterStart.y +
+          (spec.shorterEnd.y - spec.shorterStart.y) * progress +
+          (isToothPeak ? spec.outwardDirection.y * tuningHeight : 0),
+        width: spec.shorterStart.width,
+        layer: spec.shorterStart.layer,
+      })
+      longerInsertions.push({
+        route_type: "wire",
+        x:
+          spec.longerStart.x +
+          (spec.longerEnd.x - spec.longerStart.x) * progress,
+        y:
+          spec.longerStart.y +
+          (spec.longerEnd.y - spec.longerStart.y) * progress,
+        width: spec.longerStart.width,
+        layer: spec.longerStart.layer,
+      })
     }
-    const outwardDirection = {
-      x: (shorterStart.x - longerStart.x) / pairSeparation,
-      y: (shorterStart.y - longerStart.y) / pairSeparation,
-    }
-    for (let toothCount = 1; toothCount <= maximumToothCount; toothCount++) {
-      const halfPitch = segmentLength / (toothCount * 2)
+    return { shorterInsertions, longerInsertions }
+  }
+
+  const makeCandidate = (
+    correctedShorterRoute: PcbTraceRoutePoint[],
+    correctedLongerRoute: PcbTraceRoutePoint[],
+  ): RoutedPairCandidate =>
+    positiveIsShorter
+      ? {
+          ...candidate,
+          positiveRoute: correctedShorterRoute,
+          negativeRoute: correctedLongerRoute,
+        }
+      : {
+          ...candidate,
+          positiveRoute: correctedLongerRoute,
+          negativeRoute: correctedShorterRoute,
+        }
+
+  const eligibleSpecs: Array<
+    NonNullable<ReturnType<typeof getSegmentTuningSpec>>
+  > = []
+  for (
+    let routePointIndex = 1;
+    routePointIndex < shorterRoute.length - 2;
+    routePointIndex++
+  ) {
+    const spec = getSegmentTuningSpec(routePointIndex)
+    if (!spec) continue
+    eligibleSpecs.push(spec)
+
+    for (
+      let toothCount = 1;
+      toothCount <= spec.maximumToothCount;
+      toothCount++
+    ) {
+      const halfPitch = spec.segmentLength / (toothCount * 2)
+      const maxAddedForTeeth =
+        toothCount * 2 * Math.hypot(halfPitch, spec.maximumTuningHeight) -
+        spec.segmentLength
+      if (maxAddedForTeeth + pair.maxLengthSkew + 1e-9 < requiredAddedLength) {
+        continue
+      }
+      const targetAdded = Math.min(requiredAddedLength, maxAddedForTeeth)
       const tuningHeightSquared =
-        ((segmentLength + requiredAddedLength) / (toothCount * 2)) ** 2 -
+        ((spec.segmentLength + targetAdded) / (toothCount * 2)) ** 2 -
         halfPitch ** 2
       if (tuningHeightSquared <= 0) continue
-      const tuningHeight = Math.sqrt(tuningHeightSquared)
-      if (tuningHeight > maximumTuningHeight + 1e-9) continue
-      const shorterInsertions: PcbTraceWireRoutePoint[] = []
-      const longerInsertions: PcbTraceWireRoutePoint[] = []
-      for (
-        let halfToothIndex = 1;
-        halfToothIndex < toothCount * 2;
-        halfToothIndex++
-      ) {
-        const progress = halfToothIndex / (toothCount * 2)
-        const isToothPeak = halfToothIndex % 2 === 1
-        shorterInsertions.push({
-          route_type: "wire",
-          x:
-            shorterStart.x +
-            (shorterEnd.x - shorterStart.x) * progress +
-            (isToothPeak ? outwardDirection.x * tuningHeight : 0),
-          y:
-            shorterStart.y +
-            (shorterEnd.y - shorterStart.y) * progress +
-            (isToothPeak ? outwardDirection.y * tuningHeight : 0),
-          width: shorterStart.width,
-          layer: shorterStart.layer,
-        })
-        longerInsertions.push({
-          route_type: "wire",
-          x: longerStart.x + (longerEnd.x - longerStart.x) * progress,
-          y: longerStart.y + (longerEnd.y - longerStart.y) * progress,
-          width: longerStart.width,
-          layer: longerStart.layer,
-        })
-      }
-      const correctedShorterRoute: PcbTraceRoutePoint[] = [
-        ...shorterRoute.slice(0, routePointIndex + 1),
-        ...shorterInsertions,
-        ...shorterRoute.slice(routePointIndex + 1),
-      ]
-      const correctedLongerRoute: PcbTraceRoutePoint[] = [
-        ...longerRoute.slice(0, routePointIndex + 1),
-        ...longerInsertions,
-        ...longerRoute.slice(routePointIndex + 1),
-      ]
-      const correctedCandidate: RoutedPairCandidate = positiveIsShorter
-        ? {
-            ...candidate,
-            positiveRoute: correctedShorterRoute,
-            negativeRoute: correctedLongerRoute,
-          }
-        : {
-            ...candidate,
-            positiveRoute: correctedLongerRoute,
-            negativeRoute: correctedShorterRoute,
-          }
+      const tuningHeight = Math.min(
+        spec.maximumTuningHeight,
+        Math.sqrt(tuningHeightSquared),
+      )
+      const { shorterInsertions, longerInsertions } = buildInsertions(
+        spec,
+        toothCount,
+        tuningHeight,
+      )
+      const correctedCandidate = makeCandidate(
+        [
+          ...shorterRoute.slice(0, routePointIndex + 1),
+          ...shorterInsertions,
+          ...shorterRoute.slice(routePointIndex + 1),
+        ],
+        [
+          ...longerRoute.slice(0, routePointIndex + 1),
+          ...longerInsertions,
+          ...longerRoute.slice(routePointIndex + 1),
+        ],
+      )
       if (isCandidateValid(correctedCandidate)) return correctedCandidate
     }
   }
+
+  // Fallback: distribute length compensation across multiple eligible segments
+  // when no single segment has enough headroom on its own.
+  if (eligibleSpecs.length > 1) {
+    let remainingNeeded = requiredAddedLength
+    const segmentPlans: Array<{
+      routePointIndex: number
+      shorterInsertions: PcbTraceWireRoutePoint[]
+      longerInsertions: PcbTraceWireRoutePoint[]
+    }> = []
+
+    for (const spec of eligibleSpecs) {
+      if (remainingNeeded <= pair.maxLengthSkew + 1e-9) break
+      const halfPitch = spec.segmentLength / (spec.maximumToothCount * 2)
+      const maxAdded =
+        spec.maximumToothCount *
+          2 *
+          Math.hypot(halfPitch, spec.maximumTuningHeight) -
+        spec.segmentLength
+      if (maxAdded <= 1e-9) continue
+
+      const targetAdded = Math.min(remainingNeeded, maxAdded)
+      let chosenPlan: {
+        toothCount: number
+        tuningHeight: number
+      } | null = null
+      for (
+        let toothCount = 1;
+        toothCount <= spec.maximumToothCount;
+        toothCount++
+      ) {
+        const toothHalfPitch = spec.segmentLength / (toothCount * 2)
+        const tuningHeightSquared =
+          ((spec.segmentLength + targetAdded) / (toothCount * 2)) ** 2 -
+          toothHalfPitch ** 2
+        if (tuningHeightSquared <= 0) continue
+        const tuningHeight = Math.sqrt(tuningHeightSquared)
+        if (tuningHeight <= spec.maximumTuningHeight + 1e-9) {
+          chosenPlan = {
+            toothCount,
+            tuningHeight: Math.min(spec.maximumTuningHeight, tuningHeight),
+          }
+          break
+        }
+      }
+      if (!chosenPlan) continue
+      const { shorterInsertions, longerInsertions } = buildInsertions(
+        spec,
+        chosenPlan.toothCount,
+        chosenPlan.tuningHeight,
+      )
+      segmentPlans.push({
+        routePointIndex: spec.routePointIndex,
+        shorterInsertions,
+        longerInsertions,
+      })
+      remainingNeeded = Math.max(0, remainingNeeded - targetAdded)
+    }
+
+    if (
+      segmentPlans.length > 1 &&
+      remainingNeeded <= pair.maxLengthSkew + 1e-9
+    ) {
+      const combinedShorter = [...shorterRoute]
+      const combinedLonger = [...longerRoute]
+      for (let i = segmentPlans.length - 1; i >= 0; i--) {
+        const plan = segmentPlans[i]!
+        combinedShorter.splice(
+          plan.routePointIndex + 1,
+          0,
+          ...plan.shorterInsertions,
+        )
+        combinedLonger.splice(
+          plan.routePointIndex + 1,
+          0,
+          ...plan.longerInsertions,
+        )
+      }
+      const combinedCandidate = makeCandidate(combinedShorter, combinedLonger)
+      if (isCandidateValid(combinedCandidate)) return combinedCandidate
+    }
+  }
+
   return null
 }

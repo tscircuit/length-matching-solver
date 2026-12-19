@@ -100,23 +100,47 @@ export const validateDifferentialPairCandidate = ({
   }
 
   for (const positiveSegment of positiveSegments) {
+    const positiveIsTerminalEscape = Boolean(
+      positiveSegment.start.is_terminal_escape ||
+        positiveSegment.end.is_terminal_escape,
+    )
+    const positiveRadius =
+      Math.max(positiveSegment.start.width, positiveSegment.end.width) / 2
     for (const negativeSegment of negativeSegments) {
       if (positiveSegment.start.layer !== negativeSegment.start.layer) {
         continue
       }
-      if (
-        getMinimumSegmentDistance(
-          positiveSegment.start,
-          positiveSegment.end,
-          negativeSegment.start,
-          negativeSegment.end,
-        ) <= 1e-9
-      ) {
+      const segmentDistance = getMinimumSegmentDistance(
+        positiveSegment.start,
+        positiveSegment.end,
+        negativeSegment.start,
+        negativeSegment.end,
+      )
+      if (segmentDistance <= 1e-9) {
         return failure(
           "terminal_escape_failed",
           "candidate routes cross or overlap",
           { layer: positiveSegment.start.layer },
         )
+      }
+      const negativeIsTerminalEscape = Boolean(
+        negativeSegment.start.is_terminal_escape ||
+          negativeSegment.end.is_terminal_escape,
+      )
+      if (!positiveIsTerminalEscape && !negativeIsTerminalEscape) {
+        const negativeRadius =
+          Math.max(negativeSegment.start.width, negativeSegment.end.width) / 2
+        const minimumCopperClearance =
+          positiveRadius +
+          negativeRadius +
+          params.designRules.traceToTraceClearance
+        if (segmentDistance < minimumCopperClearance - 1e-9) {
+          return failure(
+            "spacing_bounds_unsatisfiable",
+            `candidate routes violate intra-pair trace clearance (${segmentDistance} < ${minimumCopperClearance})`,
+            { layer: positiveSegment.start.layer },
+          )
+        }
       }
     }
   }

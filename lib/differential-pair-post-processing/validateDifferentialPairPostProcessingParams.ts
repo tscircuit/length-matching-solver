@@ -108,7 +108,8 @@ export const validateDifferentialPairPostProcessingParams = (
               !canonicalLayerNames.has(routePoint.layer))) ||
           (routePoint.route_type === "via" &&
             (!canonicalLayerNames.has(routePoint.from_layer) ||
-              !canonicalLayerNames.has(routePoint.to_layer)))
+              !canonicalLayerNames.has(routePoint.to_layer) ||
+              routePoint.from_layer === routePoint.to_layer))
         )
       })
     )
@@ -126,7 +127,7 @@ export const validateDifferentialPairPostProcessingParams = (
       !Number.isFinite(pcbVia.hole_diameter) ||
       pcbVia.hole_diameter <= 0 ||
       pcbVia.outer_diameter < pcbVia.hole_diameter ||
-      pcbVia.layers.length < 2 ||
+      new Set(pcbVia.layers).size < 2 ||
       pcbVia.layers.some((layer) => !canonicalLayerNames.has(layer))
     )
       throw new DifferentialPairInputError(
@@ -151,6 +152,8 @@ export const validateDifferentialPairPostProcessingParams = (
       obstacle.layers.some((layer) => !canonicalLayerNames.has(layer)) ||
       (obstacle.clearance !== undefined &&
         (!Number.isFinite(obstacle.clearance) || obstacle.clearance < 0)) ||
+      (obstacle.ccwRotationDegrees !== undefined &&
+        !Number.isFinite(obstacle.ccwRotationDegrees)) ||
       hasInvalidShape
     )
       throw new DifferentialPairInputError(
