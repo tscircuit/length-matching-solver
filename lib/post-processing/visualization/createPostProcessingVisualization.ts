@@ -74,6 +74,22 @@ export const createPostProcessingVisualization = (input: {
         }
         current = entry
       } else if (entry.route_type === "via") {
+        if (
+          current &&
+          Math.hypot(current.x - entry.x, current.y - entry.y) > 1e-8
+        ) {
+          const z = getLayerIndex(current.layer, input.layerCount)
+          graphics.lines!.push({
+            points: [
+              { x: current.x, y: current.y },
+              { x: entry.x, y: entry.y },
+            ],
+            strokeColor: color,
+            strokeWidth: current.width,
+            ...(z === 0 ? {} : { strokeDash: [0.2, 0.16] }),
+            layer: `z${z}`,
+          })
+        }
         const layers = getTransitionLayers(
           entry.from_layer,
           entry.to_layer,
@@ -88,10 +104,12 @@ export const createPostProcessingVisualization = (input: {
         })
         if (current) {
           const previousWidth: number = current.width
+          const nextLayer: string =
+            current.layer === entry.to_layer ? entry.from_layer : entry.to_layer
           current = {
             x: entry.x,
             y: entry.y,
-            layer: entry.to_layer,
+            layer: nextLayer,
             width: previousWidth,
           }
         }

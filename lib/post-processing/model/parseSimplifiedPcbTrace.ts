@@ -124,8 +124,8 @@ export const parseSimplifiedPcbTrace = (
       fromIndex < 0 ||
       toIndex < 0 ||
       fromIndex === toIndex ||
-      (entry.via_diameter !== undefined &&
-        (!Number.isFinite(entry.via_diameter) || entry.via_diameter <= 0)) ||
+      !Number.isFinite(viaDiameter) ||
+      viaDiameter <= 0 ||
       (entry.via_hole_diameter !== undefined &&
         (!Number.isFinite(entry.via_hole_diameter) ||
           entry.via_hole_diameter <= 0 ||
@@ -177,12 +177,13 @@ export const parseSimplifiedPcbTrace = (
   segments[segments.length - 1]!.terminal =
     segments.length === 1 ? "both" : "end"
   const finalVia = vias.at(-1)
+  const lastPoint = points.at(-1)!
   if (
     finalVia &&
-    Math.hypot(finalVia.x - lastWire.x, finalVia.y - lastWire.y) <=
+    Math.hypot(finalVia.x - lastPoint.x, finalVia.y - lastPoint.y) <=
       POSITION_EPSILON
   )
-    finalVia.terminal = "end"
+    finalVia.terminal = finalVia.terminal === "start" ? "both" : "end"
   return {
     source: trace,
     points,

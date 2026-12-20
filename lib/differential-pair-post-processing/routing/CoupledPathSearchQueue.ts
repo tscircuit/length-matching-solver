@@ -7,18 +7,24 @@ export class CoupledPathSearchQueue {
     return this.heap.length
   }
 
+  private isBefore(
+    left: CoupledPathSearchState,
+    right: CoupledPathSearchState,
+  ): boolean {
+    if (left.score !== right.score) return left.score < right.score
+    return (
+      `${left.layer}:${left.gridY}:${left.gridX}` <
+      `${right.layer}:${right.gridY}:${right.gridX}`
+    )
+  }
+
   push(state: CoupledPathSearchState): void {
     this.heap.push(state)
     let stateIndex = this.heap.length - 1
     while (stateIndex > 0) {
       const parentIndex = Math.floor((stateIndex - 1) / 2)
       const parent = this.heap[parentIndex]!
-      if (
-        parent.score < state.score ||
-        (parent.score === state.score &&
-          `${parent.layer}:${parent.gridY}:${parent.gridX}` <=
-            `${state.layer}:${state.gridY}:${state.gridX}`)
-      ) {
+      if (!this.isBefore(state, parent)) {
         break
       }
       this.heap[stateIndex] = parent
@@ -39,11 +45,11 @@ export class CoupledPathSearchQueue {
       let childIndex = leftIndex
       if (
         rightIndex < this.heap.length &&
-        this.heap[rightIndex]!.score < this.heap[leftIndex]!.score
+        this.isBefore(this.heap[rightIndex]!, this.heap[leftIndex]!)
       ) {
         childIndex = rightIndex
       }
-      if (this.heap[childIndex]!.score >= last.score) break
+      if (!this.isBefore(this.heap[childIndex]!, last)) break
       this.heap[stateIndex] = this.heap[childIndex]!
       stateIndex = childIndex
     }
