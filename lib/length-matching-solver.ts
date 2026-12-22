@@ -10,7 +10,7 @@ import {
 } from "./length-matching/connection-routes"
 import { selectDualMeanderPlan } from "./length-matching/dual-meander-plan"
 import { LengthMatchingNoSolutionError } from "./length-matching/errors/LengthMatchingNoSolutionError"
-import { isCandidateGeometryValid } from "./length-matching/geometry-validation"
+import { createMeanderGeometryValidator } from "./length-matching/geometry-validation"
 import type {
   ActivePair,
   LengthMatchingConfig,
@@ -241,17 +241,18 @@ export class LengthMatchingSolver extends BaseSolver {
           ? activePair.remainingAddedLength
           : plannedTargetAddedLength.targetAddedLength,
       lengthTolerance: activePair.pair.lengthTolerance,
-      isGeometryValid: (meanderPoints) =>
-        isCandidateGeometryValid({
+      isGeometryValid: createMeanderGeometryValidator(
+        {
           route,
-          meanderPoints,
           routedRoutes: this.matchedHdRoutes,
           traces: config.traces,
           obstacles: config.obstacles,
           bounds: config.bounds,
           layerCount: config.layerCount,
           obstacleMargin: config.obstacleMargin,
-        }),
+        },
+        candidate,
+      ),
       getCenterlineDistanceCost:
         activePair.pair.minimumCenterlineDistance === undefined &&
         activePair.pair.maximumCenterlineDistance === undefined

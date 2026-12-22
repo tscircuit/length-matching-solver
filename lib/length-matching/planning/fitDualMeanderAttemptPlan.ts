@@ -4,7 +4,7 @@ import type {
   FittedAttemptPlan,
   MinimumAttemptPlan,
 } from "../dual-meander-plan"
-import { isCandidateGeometryValid } from "../geometry-validation"
+import { createMeanderGeometryValidator } from "../geometry-validation"
 import type {
   RegressionAttempt,
   ValidRegressionAttempt,
@@ -124,17 +124,18 @@ export const fitDualMeanderAttemptPlan = (input: {
         connectionName: input.connectionName,
         targetAddedLength: plannedAttempt.targetAddedLength,
         lengthTolerance: input.config.lengthTolerance,
-        isGeometryValid: (meanderPoints) =>
-          isCandidateGeometryValid({
+        isGeometryValid: createMeanderGeometryValidator(
+          {
             route,
-            meanderPoints,
             routedRoutes: input.excludedRouteIndexes
               ? routes.filter(
                   (_, index) => !input.excludedRouteIndexes!.includes(index),
                 )
               : routes,
             ...input.config,
-          }),
+          },
+          minimumAttempt.candidate,
+        ),
       })
       if (
         attempt.valid &&

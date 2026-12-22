@@ -1,26 +1,21 @@
-import { getTraceCopperGeometry } from "../../post-processing/model/getTraceCopperGeometry"
-import { getLayerName } from "../../post-processing/geometry/getLayerName"
 import { getMinimumSegmentDistance } from "../../route-geometry"
-import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
-import type {
-  HighDensityRoute,
-  Obstacle,
-  RoutePoint,
-  SimplifiedPcbTraces,
-} from "../../types"
+import type { Obstacle, RoutePoint } from "../../types"
 import { getLogicalConnectionName } from "../connection-routes"
+import {
+  type ClearanceInput,
+  createMeanderClearanceQuery,
+} from "./createMeanderClearanceQuery"
+
+type Point = { x: number; y: number }
 
 /** Check candidate bounds, obstacle clearance, and clearance from other connections. */
-export const isCandidateGeometryValid = (input: {
-  route: HighDensityRoute
-  meanderPoints: RoutePoint[]
-  routedRoutes: HighDensityRoute[]
-  traces?: SimplifiedPcbTraces
-  obstacles: Obstacle[]
-  bounds?: { minX: number; maxX: number; minY: number; maxY: number }
-  layerCount: number
-  obstacleMargin: number
-}): boolean => {
+export const isCandidateGeometryValid = (
+  input: ClearanceInput & { meanderPoints: RoutePoint[] },
+  getLayerGeometry = createMeanderClearanceQuery(input),
+): boolean => {
+  const connectionName = getLogicalConnectionName(input.route)
+  const obstacleMargin = input.route.traceThickness / 2 + input.obstacleMargin
+  const { meanderPoints: points } = input
   const segmentTouchesInflatedObstacle = (
     start: RoutePoint,
     end: RoutePoint,
@@ -55,21 +50,10 @@ export const isCandidateGeometryValid = (input: {
         ) === 0,
     )
   }
-  if (
-    input.bounds &&
-    input.meanderPoints.some(
-      (point) =>
-        point.x < input.bounds!.minX ||
-        point.x > input.bounds!.maxX ||
-        point.y < input.bounds!.minY ||
-        point.y > input.bounds!.maxY,
-    )
-  )
-    return false
   const pointToSegmentDistance = (
     point: { x: number; y: number },
-    start: RoutePoint,
-    end: RoutePoint,
+    start: Point,
+    end: Point,
   ): number => {
     const dx = end.x - start.x
     const dy = end.y - start.y
@@ -90,45 +74,48 @@ export const isCandidateGeometryValid = (input: {
       point.y - (start.y + progress * dy),
     )
   }
-  const hasNewGeometry = input.meanderPoints.some(
-    (point) =>
-      !input.route.route.slice(1).some((end, i): boolean => {
-        const start = input.route.route[i]!
-        return (
-          start.z === point.z &&
-          end.z === point.z &&
-          pointToSegmentDistance(point, start, end) <= 1e-9
-        )
-      }),
+  const retained = (a: RoutePoint, b: RoutePoint): boolean => {
+    if (a.z !== b.z) return false
+    for (const segment of getLayerGeometry(a.z).originals) {
+      if (
+        a.x < segment.minX ||
+        a.x > segment.maxX ||
+        a.y < segment.minY ||
+        a.y > segment.maxY
+      )
+        continue
+      const { start, end } = segment
+      if (
+        pointToSegmentDistance(a, start, end) <= 1e-9 &&
+        pointToSegmentDistance(b, start, end) <= 1e-9
+      )
+        return true
+    }
+    return false
+  }
+  if (
+    input.bounds &&
+    points.some(
+      (point) =>
+        point.x < input.bounds!.minX ||
+        point.x > input.bounds!.maxX ||
+        point.y < input.bounds!.minY ||
+        point.y > input.bounds!.maxY,
+    )
   )
-  const traceCopperGeometry = (input.traces ?? []).map((trace) =>
-    getTraceCopperGeometry(trace, input.layerCount),
-  )
-  const connectionName = getLogicalConnectionName(input.route)
-  const obstacleMargin = input.route.traceThickness / 2 + input.obstacleMargin
-  for (let index = 0; index < input.meanderPoints.length - 1; index++) {
-    const start = input.meanderPoints[index]!
-    const end = input.meanderPoints[index + 1]!
-    // A replacement includes unchanged straight leads. Preserve their existing
-    // clearance state; only newly introduced copper is subject to this check.
-    const isRetainedSegment = input.route.route
-      .slice(1)
-      .some((originalEnd, i): boolean => {
-        const originalStart = input.route.route[i]!
-        return (
-          start.z === end.z &&
-          originalStart.z === start.z &&
-          originalEnd.z === end.z &&
-          pointToSegmentDistance(start, originalStart, originalEnd) <= 1e-9 &&
-          pointToSegmentDistance(end, originalStart, originalEnd) <= 1e-9
-        )
-      })
-    if (hasNewGeometry && isRetainedSegment) continue
+    return false
+  const hasNewGeometry = points.some((point) => !retained(point, point))
+  for (let index = 0; index < points.length - 1; index++) {
+    const start = points[index]!
+    const end = points[index + 1]!
+    // Unchanged straight leads retain their existing clearance state.
+    if (hasNewGeometry && retained(start, end)) continue
+    const { obstacles, wires, vias } = getLayerGeometry(start.z)
     const minSegmentX = Math.min(start.x, end.x) - obstacleMargin
     const maxSegmentX = Math.max(start.x, end.x) + obstacleMargin
     const minSegmentY = Math.min(start.y, end.y) - obstacleMargin
     const maxSegmentY = Math.max(start.y, end.y) + obstacleMargin
-    for (const obstacle of input.obstacles) {
+    for (const obstacle of obstacles) {
       if (
         obstacle.center.x + obstacle.width / 2 < minSegmentX ||
         obstacle.center.x - obstacle.width / 2 > maxSegmentX ||
@@ -136,105 +123,42 @@ export const isCandidateGeometryValid = (input: {
         obstacle.center.y - obstacle.height / 2 > maxSegmentY
       )
         continue
-      if (
-        !getObstacleLayerIndexes(obstacle, input.layerCount).includes(start.z)
-      )
-        continue
-      const isTerminalLead =
-        index === 0 || index === input.meanderPoints.length - 2
+      const isTerminalLead = index === 0 || index === points.length - 2
       if (isTerminalLead && obstacle.connectedTo.includes(connectionName))
         continue
       if (segmentTouchesInflatedObstacle(start, end, obstacle, obstacleMargin))
         return false
     }
-    const layer = getLayerName(start.z, input.layerCount)
-    for (const { segments, vias } of traceCopperGeometry) {
-      for (const segment of segments) {
-        if (segment.layer !== layer) continue
-        const radius = segment.width / 2
-        if (
-          Math.max(segment.start.x, segment.end.x) + radius < minSegmentX ||
-          Math.min(segment.start.x, segment.end.x) - radius > maxSegmentX ||
-          Math.max(segment.start.y, segment.end.y) + radius < minSegmentY ||
-          Math.min(segment.start.y, segment.end.y) - radius > maxSegmentY
-        )
-          continue
-        if (
-          getMinimumSegmentDistance(start, end, segment.start, segment.end) <
-          obstacleMargin + segment.width / 2
-        )
-          return false
-      }
-      for (const via of vias) {
-        if (!via.layers.includes(layer)) continue
-        const radius = via.diameter / 2
-        if (
-          via.x + radius < minSegmentX ||
-          via.x - radius > maxSegmentX ||
-          via.y + radius < minSegmentY ||
-          via.y - radius > maxSegmentY
-        )
-          continue
-        if (
-          pointToSegmentDistance(via, start, end) <
-          obstacleMargin + via.diameter / 2
-        )
-          return false
-      }
+    for (const wire of wires) {
+      if (
+        Math.max(wire.start.x, wire.end.x) + wire.radius < minSegmentX ||
+        Math.min(wire.start.x, wire.end.x) - wire.radius > maxSegmentX ||
+        Math.max(wire.start.y, wire.end.y) + wire.radius < minSegmentY ||
+        Math.min(wire.start.y, wire.end.y) - wire.radius > maxSegmentY
+      )
+        continue
+      if (
+        getMinimumSegmentDistance(start, end, wire.start, wire.end) <
+        wire.clearance
+      )
+        return false
     }
-    for (const otherRoute of input.routedRoutes) {
-      const sameConnection =
-        getLogicalConnectionName(otherRoute) === connectionName
-      for (const via of otherRoute.vias) {
-        if (via.zLayers && !via.zLayers.includes(start.z)) continue
-        const radius = otherRoute.viaDiameter / 2
-        if (
-          via.x + radius < minSegmentX ||
-          via.x - radius > maxSegmentX ||
-          via.y + radius < minSegmentY ||
-          via.y - radius > maxSegmentY
-        )
-          continue
-        const touchesSegmentEndpoint =
-          Math.hypot(via.x - start.x, via.y - start.y) <= 1e-8 ||
-          Math.hypot(via.x - end.x, via.y - end.y) <= 1e-8
-        const requiredDistance =
-          input.route.traceThickness / 2 +
-          otherRoute.viaDiameter / 2 +
-          input.obstacleMargin
-        if (
-          !(sameConnection && touchesSegmentEndpoint) &&
-          pointToSegmentDistance(via, start, end) < requiredDistance
-        )
-          return false
-      }
-      if (sameConnection) continue
-      for (
-        let otherIndex = 0;
-        otherIndex < otherRoute.route.length - 1;
-        otherIndex++
-      ) {
-        const otherStart = otherRoute.route[otherIndex]!
-        const otherEnd = otherRoute.route[otherIndex + 1]!
-        if (start.z !== otherStart.z || start.z !== otherEnd.z) continue
-        const radius = otherRoute.traceThickness / 2
-        if (
-          Math.max(otherStart.x, otherEnd.x) + radius < minSegmentX ||
-          Math.min(otherStart.x, otherEnd.x) - radius > maxSegmentX ||
-          Math.max(otherStart.y, otherEnd.y) + radius < minSegmentY ||
-          Math.min(otherStart.y, otherEnd.y) - radius > maxSegmentY
-        )
-          continue
-        const requiredDistance =
-          input.route.traceThickness / 2 +
-          otherRoute.traceThickness / 2 +
-          input.obstacleMargin
-        if (
-          getMinimumSegmentDistance(start, end, otherStart, otherEnd) <
-          requiredDistance
-        )
-          return false
-      }
+    for (const via of vias) {
+      if (
+        via.x + via.radius < minSegmentX ||
+        via.x - via.radius > maxSegmentX ||
+        via.y + via.radius < minSegmentY ||
+        via.y - via.radius > maxSegmentY
+      )
+        continue
+      if (
+        via.allowEndpoint &&
+        (Math.hypot(via.x - start.x, via.y - start.y) <= 1e-8 ||
+          Math.hypot(via.x - end.x, via.y - end.y) <= 1e-8)
+      )
+        continue
+      if (pointToSegmentDistance(via, start, end) < via.clearance)
+        return false
     }
   }
   return true
