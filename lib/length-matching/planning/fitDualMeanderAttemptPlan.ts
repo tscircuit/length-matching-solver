@@ -124,18 +124,16 @@ export const fitDualMeanderAttemptPlan = (input: {
         connectionName: input.connectionName,
         targetAddedLength: plannedAttempt.targetAddedLength,
         lengthTolerance: input.config.lengthTolerance,
-        isGeometryValid: createMeanderGeometryValidator(
-          {
-            route,
-            routedRoutes: input.excludedRouteIndexes
-              ? routes.filter(
-                  (_, index) => !input.excludedRouteIndexes!.includes(index),
-                )
-              : routes,
-            ...input.config,
-          },
-          minimumAttempt.candidate,
-        ),
+        isGeometryValid: createMeanderGeometryValidator({
+          candidate: minimumAttempt.candidate,
+          route,
+          routedRoutes: input.excludedRouteIndexes
+            ? routes.filter(
+                (_, index) => !input.excludedRouteIndexes!.includes(index),
+              )
+            : routes,
+          ...input.config,
+        }),
       })
       if (
         attempt.valid &&

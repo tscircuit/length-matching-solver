@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { LengthMatchingSolver, type HighDensityRoute } from "../../lib"
-import { getRouteLength } from "../../lib/route-geometry"
+import { LengthMatchingSolver, type HighDensityRoute } from "../../../lib"
+import { getRouteLength } from "../../../lib/route-geometry"
 
 test("scans distant pads once per candidate across depth probes", (): void => {
   const hdRoutes = [8, 10].map(

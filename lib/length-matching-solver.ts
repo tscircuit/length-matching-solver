@@ -241,18 +241,16 @@ export class LengthMatchingSolver extends BaseSolver {
           ? activePair.remainingAddedLength
           : plannedTargetAddedLength.targetAddedLength,
       lengthTolerance: activePair.pair.lengthTolerance,
-      isGeometryValid: createMeanderGeometryValidator(
-        {
-          route,
-          routedRoutes: this.matchedHdRoutes,
-          traces: config.traces,
-          obstacles: config.obstacles,
-          bounds: config.bounds,
-          layerCount: config.layerCount,
-          obstacleMargin: config.obstacleMargin,
-        },
+      isGeometryValid: createMeanderGeometryValidator({
         candidate,
-      ),
+        route,
+        routedRoutes: this.matchedHdRoutes,
+        traces: config.traces,
+        obstacles: config.obstacles,
+        bounds: config.bounds,
+        layerCount: config.layerCount,
+        obstacleMargin: config.obstacleMargin,
+      }),
       getCenterlineDistanceCost:
         activePair.pair.minimumCenterlineDistance === undefined &&
         activePair.pair.maximumCenterlineDistance === undefined

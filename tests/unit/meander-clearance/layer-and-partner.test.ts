@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
-import { createMeanderGeometryValidator } from "../../lib/length-matching/geometry-validation"
-import type { SegmentCandidate } from "../../lib/length-matching/internal-types"
-import { createMeanderReplacement } from "../../lib/length-matching/meander-geometry"
-import type { HighDensityRoute, SimplifiedPcbTrace } from "../../lib"
+import { createMeanderGeometryValidator } from "../../../lib/length-matching/geometry-validation"
+import type { SegmentCandidate } from "../../../lib/length-matching/internal-types"
+import { createMeanderReplacement } from "../../../lib/length-matching/meander-geometry"
+import type { HighDensityRoute, SimplifiedPcbTrace } from "../../../lib"
 
 test("reuses the full sweep of both teeth and refreshes copper between fits", (): void => {
   const route: HighDensityRoute = {
@@ -54,6 +54,7 @@ test("reuses the full sweep of both teeth and refreshes copper between fits", ()
     ],
   }
   const input = {
+    candidate,
     route,
     routedRoutes: [route, neighbor],
     traces: [fixed],
@@ -61,7 +62,7 @@ test("reuses the full sweep of both teeth and refreshes copper between fits", ()
     obstacleMargin: 0.1,
     layerCount: 4,
   }
-  const validate = createMeanderGeometryValidator(input, candidate)
+  const validate = createMeanderGeometryValidator(input)
   const shallow = createMeanderReplacement({
     ...candidate,
     route,
@@ -86,7 +87,7 @@ test("reuses the full sweep of both teeth and refreshes copper between fits", ()
     ...neighbor,
     route: neighbor.route.map((point) => ({ ...point, z: 2 })),
   }
-  const refit = createMeanderGeometryValidator(input, candidate)
+  const refit = createMeanderGeometryValidator(input)
   expect(refit(negative)).toBe(true)
   expect(refit(positive)).toBe(false)
 })

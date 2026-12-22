@@ -237,14 +237,12 @@ export const selectDualMeanderPlan = (
         route,
         connectionName: input.connectionName,
         lengthTolerance: input.config.lengthTolerance,
-        isGeometryValid: createMeanderGeometryValidator(
-          {
-            route,
-            routedRoutes: routesWithoutCounterpart,
-            ...input.config,
-          },
+        isGeometryValid: createMeanderGeometryValidator({
           candidate,
-        ),
+          route,
+          routedRoutes: routesWithoutCounterpart,
+          ...input.config,
+        }),
       })
       if (attempt) attempts.push({ candidate, attempt })
     }
@@ -314,14 +312,12 @@ export const selectDualMeanderPlan = (
       connectionName: input.longerConnectionName,
       targetAddedLength: longerTargetAddedLength,
       lengthTolerance: input.lengthTolerance,
-      isGeometryValid: createMeanderGeometryValidator(
-        {
-          route: longerRoute,
-          routedRoutes: routesWithoutShorter,
-          ...config,
-        },
-        longerMinimum.candidate,
-      ),
+      isGeometryValid: createMeanderGeometryValidator({
+        candidate: longerMinimum.candidate,
+        route: longerRoute,
+        routedRoutes: routesWithoutShorter,
+        ...config,
+      }),
     })
     if (
       !longerAttempt.valid ||
@@ -338,14 +334,12 @@ export const selectDualMeanderPlan = (
       connectionName: input.shorterConnectionName,
       targetAddedLength: fittedShorterTargetAddedLength,
       lengthTolerance: input.lengthTolerance,
-      isGeometryValid: createMeanderGeometryValidator(
-        {
-          route: shorterRoute,
-          routedRoutes: routesWithLonger,
-          ...config,
-        },
-        shorterMinimum.candidate,
-      ),
+      isGeometryValid: createMeanderGeometryValidator({
+        candidate: shorterMinimum.candidate,
+        route: shorterRoute,
+        routedRoutes: routesWithLonger,
+        ...config,
+      }),
     })
     if (!shorterAttempt.valid) continue
     const finalRoutes = replaceAttemptRoute(routesWithLonger, shorterAttempt)
