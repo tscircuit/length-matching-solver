@@ -1,11 +1,9 @@
-import type {
-  HighDensityRoute,
-  Obstacle,
-  RoutePoint,
-  SimplifiedPcbTraces,
-} from "../types"
+import type { HighDensityRoute, Obstacle, SimplifiedPcbTraces } from "../types"
 import { getConnectionLength } from "./connection-routes"
-import { isCandidateGeometryValid } from "./geometry-validation"
+import {
+  createMeanderGeometryValidator,
+  isCandidateGeometryValid,
+} from "./geometry-validation"
 import type {
   RegressionAttempt,
   SegmentCandidate,
@@ -239,13 +237,12 @@ export const selectDualMeanderPlan = (
         route,
         connectionName: input.connectionName,
         lengthTolerance: input.config.lengthTolerance,
-        isGeometryValid: (meanderPoints: RoutePoint[]) =>
-          isCandidateGeometryValid({
-            route,
-            meanderPoints,
-            routedRoutes: routesWithoutCounterpart,
-            ...input.config,
-          }),
+        isGeometryValid: createMeanderGeometryValidator({
+          candidate,
+          route,
+          routedRoutes: routesWithoutCounterpart,
+          ...input.config,
+        }),
       })
       if (attempt) attempts.push({ candidate, attempt })
     }
@@ -315,13 +312,12 @@ export const selectDualMeanderPlan = (
       connectionName: input.longerConnectionName,
       targetAddedLength: longerTargetAddedLength,
       lengthTolerance: input.lengthTolerance,
-      isGeometryValid: (meanderPoints) =>
-        isCandidateGeometryValid({
-          route: longerRoute,
-          meanderPoints,
-          routedRoutes: routesWithoutShorter,
-          ...config,
-        }),
+      isGeometryValid: createMeanderGeometryValidator({
+        candidate: longerMinimum.candidate,
+        route: longerRoute,
+        routedRoutes: routesWithoutShorter,
+        ...config,
+      }),
     })
     if (
       !longerAttempt.valid ||
@@ -338,13 +334,12 @@ export const selectDualMeanderPlan = (
       connectionName: input.shorterConnectionName,
       targetAddedLength: fittedShorterTargetAddedLength,
       lengthTolerance: input.lengthTolerance,
-      isGeometryValid: (meanderPoints) =>
-        isCandidateGeometryValid({
-          route: shorterRoute,
-          meanderPoints,
-          routedRoutes: routesWithLonger,
-          ...config,
-        }),
+      isGeometryValid: createMeanderGeometryValidator({
+        candidate: shorterMinimum.candidate,
+        route: shorterRoute,
+        routedRoutes: routesWithLonger,
+        ...config,
+      }),
     })
     if (!shorterAttempt.valid) continue
     const finalRoutes = replaceAttemptRoute(routesWithLonger, shorterAttempt)
