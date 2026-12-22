@@ -157,8 +157,7 @@ export const isCandidateGeometryValid = (
           Math.hypot(via.x - end.x, via.y - end.y) <= 1e-8)
       )
         continue
-      if (pointToSegmentDistance(via, start, end) < via.clearance)
-        return false
+      if (pointToSegmentDistance(via, start, end) < via.clearance) return false
     }
   }
   return true
