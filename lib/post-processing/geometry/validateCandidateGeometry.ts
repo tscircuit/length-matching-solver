@@ -1,3 +1,4 @@
+import { getTerminalTies } from "./getTerminalTies"
 import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
 import { getMinimumSegmentDistance } from "../../route-geometry"
 import type { Obstacle, SimplifiedPcbTrace } from "../../types"
@@ -25,6 +26,7 @@ export const validateCandidateGeometry = (
   second: ParsedTrace,
   context: CandidateGeometryContext,
 ): boolean => {
+  const terminalTies = getTerminalTies([first, second], context.immutableTraces)
   const EPSILON = 1e-7
 
   const rotateIntoObstacle = (point: Point, obstacle: Obstacle): Point => {
@@ -134,6 +136,8 @@ export const validateCandidateGeometry = (
     }
     for (const other of immutableCopper.segments) {
       if (other.layer !== segment.layer) continue
+      if (segment.terminal && terminalTies.some((tie) => tie(segment, other)))
+        continue
       const requiredDistance =
         segment.width / 2 +
         other.width / 2 +
