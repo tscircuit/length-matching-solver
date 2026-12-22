@@ -1,3 +1,4 @@
+import { getTransitionLayers } from "../../post-processing/geometry/getTransitionLayers"
 import type {
   PcbLayer,
   PcbTraceForPostProcessing,
@@ -220,7 +221,11 @@ export const createRoutedPairCandidate = ({
         hole_diameter: params.designRules.viaHoleDiameter,
         outer_diameter: params.designRules.viaOuterDiameter,
       })
-      const viaLayers = [previousPathPoint.layer, pathPoint.layer]
+      const viaLayers = getTransitionLayers(
+        previousPathPoint.layer,
+        pathPoint.layer,
+        params.layerCount,
+      ) as PcbLayer[]
       pcbVias.push(
         {
           pcb_via_id:

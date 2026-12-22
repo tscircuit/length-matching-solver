@@ -1,3 +1,4 @@
+import { getTransitionLayers } from "../../post-processing/geometry/getTransitionLayers"
 import type {
   PcbLayer,
   PcbTraceForPostProcessing,
@@ -152,7 +153,11 @@ export const findCoupledPath = ({
     toLayer: PcbLayer,
     viaPairBudget: number,
   ): boolean => {
-    const layers = [fromLayer, toLayer]
+    const layers = getTransitionLayers(
+      fromLayer,
+      toLayer,
+      params.layerCount,
+    ) as PcbLayer[]
     const positivePcbVia = {
       pcb_via_id:
         `pcb_via_${pair.name}_positive_search` as PcbViaForPostProcessing["pcb_via_id"],

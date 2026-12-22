@@ -1,4 +1,5 @@
 import { getMinimumSegmentDistance } from "../../route-geometry/getMinimumSegmentDistance"
+import type { Point } from "../routing/types"
 import type {
   PcbLayer,
   PcbRoutingObstacle,
@@ -7,7 +8,7 @@ import type {
   PcbViaForPostProcessing,
   ResolvedDifferentialPairPostProcessingParams,
 } from "../types"
-import type { Point } from "../routing/types"
+import { isPairOwnedVia } from "./isPairOwnedVia"
 
 export type DifferentialPairDrcViolation = {
   category: "obstacle_route_failed" | "paired_via_clearance_failed"
@@ -33,12 +34,20 @@ export class DifferentialPairDrcChecker {
       positiveOriginal.pcb_trace_id,
       negativeOriginal.pcb_trace_id,
     ])
+    const pairSourceTraceIds = new Set([
+      positiveOriginal.source_trace_id,
+      negativeOriginal.source_trace_id,
+    ])
     this.unrelatedPcbTraces = transactionalPcbTraces.filter(
       (pcbTrace) => !pairPcbTraceIds.has(pcbTrace.pcb_trace_id),
     )
     this.unrelatedPcbVias = transactionalPcbVias.filter(
       (pcbVia) =>
-        !pcbVia.pcb_trace_id || !pairPcbTraceIds.has(pcbVia.pcb_trace_id),
+        !isPairOwnedVia({
+          pcbVia,
+          pcbTraceIds: pairPcbTraceIds,
+          sourceTraceIds: pairSourceTraceIds,
+        }),
     )
     this.terminalPoints = terminalPoints
   }
