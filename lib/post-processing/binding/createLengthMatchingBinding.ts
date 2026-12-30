@@ -153,6 +153,7 @@ export const createLengthMatchingBinding = (input: {
     const matchedRouteIndex = hdRoutes.length
     hdRoutes.push({
       connectionName: trace.connection_name,
+      minTraceClearance: trace.minTraceClearance,
       traceThickness: maximumWidth,
       viaDiameter: maximumViaDiameter,
       route,

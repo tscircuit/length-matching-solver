@@ -43,7 +43,8 @@ export const getTraceCopperGeometry = (
           end: entry,
           layer: entry.layer,
           width: Math.max(current.width, entry.width),
-          connectionName: trace.connection_name,
+          connectionName: trace.rootConnectionName ?? trace.connection_name,
+          wireClearance: trace.minTraceClearance ?? 0,
           terminal: null,
         })
       current = entry
@@ -85,7 +86,8 @@ export const getTraceCopperGeometry = (
           end: entry,
           layer: currentAtVia.layer,
           width: currentAtVia.width,
-          connectionName: trace.connection_name,
+          connectionName: trace.rootConnectionName ?? trace.connection_name,
+          wireClearance: trace.minTraceClearance ?? 0,
           terminal: null,
         })
       vias.push({

@@ -16,6 +16,8 @@ export type HighDensityRouteJumper = {
 }
 
 export type HighDensityRoute = {
+  /** Minimum wire edge gap in mm to another net on a shared layer. */
+  minTraceClearance?: number
   connectionName: string
   rootConnectionName?: string
   startPcbPortId?: string
@@ -110,6 +112,8 @@ export type SimplifiedPcbTraceRoutePoint =
 
 /** Structural copy of the autorouter's simplified PCB trace output. */
 export type SimplifiedPcbTrace = {
+  minTraceClearance?: number
+  rootConnectionName?: string
   type: "pcb_trace"
   pcb_trace_id: string
   connection_name: string

@@ -4,6 +4,7 @@ import type { Obstacle, SimplifiedPcbTrace } from "../../types"
 import type { CopperSegment, CopperVia, Point } from "../model/internal-types"
 import { getTraceCopperGeometry } from "../model/getTraceCopperGeometry"
 import type { CoupledPathPoint } from "../routing/types"
+import { getWireClearance } from "./getWireClearance"
 import { getLayerIndex } from "./getLayerIndex"
 import { getTransitionLayers } from "./getTransitionLayers"
 import { segmentTouchesInflatedObstacle } from "./segmentTouchesInflatedObstacle"
@@ -37,6 +38,8 @@ export const createSearchGeometryValidator = (input: {
   firstEndTerminal: Point
   secondStartTerminal: Point
   secondEndTerminal: Point
+  firstTrace?: SimplifiedPcbTrace
+  secondTrace?: SimplifiedPcbTrace
   firstWidth: number
   secondWidth: number
   firstViaDiameter: number
@@ -46,21 +49,62 @@ export const createSearchGeometryValidator = (input: {
   terminalFanout?: boolean
   terminalMiterMargin?: number
 }): SearchGeometryValidator => {
-  const immutableSegments: CopperSegment[] = []
+  // Each lane keeps the same width and clearance for the entire search.
+  type FixedSegment = {
+    start: Point
+    end: Point
+    width: number
+    minX: number
+    maxX: number
+    minY: number
+    maxY: number
+    firstDistance: number
+    secondDistance: number
+  }
+  const immutableSegmentsByLayer = Array.from(
+    { length: input.layerCount },
+    (): FixedSegment[] => [],
+  )
   const immutableVias: CopperVia[] = []
   for (const trace of input.immutableTraces) {
     const copper = getTraceCopperGeometry(trace, input.layerCount)
-    immutableSegments.push(...copper.segments)
     immutableVias.push(...copper.vias)
-  }
-  // Group fixed copper once so each search edge checks only its own layer.
-  const immutableSegmentsByLayer = Array.from(
-    { length: input.layerCount },
-    (): CopperSegment[] => [],
-  )
-  for (const segment of immutableSegments) {
-    const layerIndex = getLayerIndex(segment.layer, input.layerCount)
-    immutableSegmentsByLayer[layerIndex]!.push(segment)
+    for (const other of copper.segments) {
+      const { start, end, width } = other
+      const required = (
+        name: string,
+        laneWidth: number,
+        lane?: SimplifiedPcbTrace,
+      ): number =>
+        laneWidth / 2 +
+        width / 2 +
+        getWireClearance(
+          lane?.rootConnectionName ?? name,
+          lane?.minTraceClearance,
+          other,
+          Math.max(laneWidth, width),
+        )
+      const layerIndex = getLayerIndex(other.layer, input.layerCount)
+      immutableSegmentsByLayer[layerIndex]!.push({
+        start,
+        end,
+        width,
+        minX: Math.min(start.x, end.x),
+        maxX: Math.max(start.x, end.x),
+        minY: Math.min(start.y, end.y),
+        maxY: Math.max(start.y, end.y),
+        firstDistance: required(
+          input.firstConnectionName,
+          input.firstWidth,
+          input.firstTrace,
+        ),
+        secondDistance: required(
+          input.secondConnectionName,
+          input.secondWidth,
+          input.secondTrace,
+        ),
+      })
+    }
   }
   const obstaclesByLayer = Array.from(
     { length: input.layerCount },
@@ -313,16 +357,14 @@ export const createSearchGeometryValidator = (input: {
       if (segmentTouchesInflatedObstacle(segment, obstacle, inflation))
         return false
     }
+    const first = segment.connectionName === input.firstConnectionName
     for (const other of immutableSegmentsByLayer[layerIndex]!) {
-      const required =
-        segment.width / 2 +
-        other.width / 2 +
-        Math.max(segment.width, other.width)
+      const required = first ? other.firstDistance : other.secondDistance
       if (
-        segmentMaxX + required < Math.min(other.start.x, other.end.x) ||
-        segmentMinX - required > Math.max(other.start.x, other.end.x) ||
-        segmentMaxY + required < Math.min(other.start.y, other.end.y) ||
-        segmentMinY - required > Math.max(other.start.y, other.end.y)
+        segmentMaxX + required < other.minX ||
+        segmentMinX - required > other.maxX ||
+        segmentMaxY + required < other.minY ||
+        segmentMinY - required > other.maxY
       )
         continue
       if (
