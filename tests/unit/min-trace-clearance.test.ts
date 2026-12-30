@@ -1,17 +1,19 @@
 import { expect, test } from "bun:test"
 import sample from "../../fixtures/sample-01/sample-01.srj.json"
-import { LengthMatchingSolver, type LengthMatchingSolverParams } from "../../lib"
+import {
+  LengthMatchingSolver,
+  type LengthMatchingSolverParams,
+} from "../../lib"
 import { getRouteLength } from "../../lib/route-geometry"
 import type { HighDensityRoute } from "../../lib/types"
 
 test("the shorter lane gains length without entering another wire's clearance", () => {
+  // SAFETY: The fixture uses a two-lane tuple which the JSON import widens.
+  const board = sample as unknown as LengthMatchingSolverParams
   const y = -3.15
   for (const ruleOnLane of [true, false]) {
     for (const fixed of [true, false]) {
-      const input = structuredClone(
-        sample,
-      ) as unknown as LengthMatchingSolverParams
-      input.layerCount = 2
+      const input = structuredClone(board)
       const lane = input.hdRoutes[1]!
       const blocker: HighDensityRoute = {
         connectionName: "HV",

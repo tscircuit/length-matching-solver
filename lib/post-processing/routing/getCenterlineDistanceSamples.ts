@@ -36,7 +36,13 @@ export const getCenterlineDistanceSamples = (input: {
       : minimum !== undefined
         ? [minimum, minimum + 0.25, minimum + 0.5, minimum - 0.25, minimum + 1]
         : maximum !== undefined
-          ? [maximum, maximum - 0.25, maximum - 0.5, maximum + 0.25, maximum - 1]
+          ? [
+              maximum,
+              maximum - 0.25,
+              maximum - 0.5,
+              maximum + 0.25,
+              maximum - 1,
+            ]
           : []
   const feasible = [...distanceSamples, ...legacy].filter(
     (distance) => distance > touching && distance >= touching + gap,
