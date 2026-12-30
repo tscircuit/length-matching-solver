@@ -165,6 +165,8 @@ export const createPostProcessingModel = (
         type: "pcb_trace",
         pcb_trace_id: `post_processing_hd_route_${hdRouteIndex}`,
         connection_name: hdRoute.connectionName,
+        rootConnectionName: hdRoute.rootConnectionName,
+        minTraceClearance: hdRoute.minTraceClearance,
         __postProcessingViaDiameter: hdRoute.viaDiameter,
         route,
       }
@@ -181,6 +183,7 @@ export const createPostProcessingModel = (
     connectionNames.add(connection_name)
     traces.push({
       ...structuredClone(trace),
+      rootConnectionName: trace.rootConnectionName ?? trace.connection_name,
       connection_name,
     })
   }

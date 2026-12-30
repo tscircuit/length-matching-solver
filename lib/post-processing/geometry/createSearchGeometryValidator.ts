@@ -4,6 +4,7 @@ import type { Obstacle, SimplifiedPcbTrace } from "../../types"
 import type { CopperSegment, CopperVia, Point } from "../model/internal-types"
 import { getTraceCopperGeometry } from "../model/getTraceCopperGeometry"
 import type { CoupledPathPoint } from "../routing/types"
+import { getWireClearance } from "./getWireClearance"
 import { getLayerIndex } from "./getLayerIndex"
 import { getTransitionLayers } from "./getTransitionLayers"
 import { segmentTouchesInflatedObstacle } from "./segmentTouchesInflatedObstacle"
@@ -37,6 +38,8 @@ export const createSearchGeometryValidator = (input: {
   firstEndTerminal: Point
   secondStartTerminal: Point
   secondEndTerminal: Point
+  firstTrace?: SimplifiedPcbTrace
+  secondTrace?: SimplifiedPcbTrace
   firstWidth: number
   secondWidth: number
   firstViaDiameter: number
@@ -313,11 +316,20 @@ export const createSearchGeometryValidator = (input: {
       if (segmentTouchesInflatedObstacle(segment, obstacle, inflation))
         return false
     }
+    const trace =
+      segment.connectionName === input.firstConnectionName
+        ? input.firstTrace
+        : input.secondTrace
     for (const other of immutableSegmentsByLayer[layerIndex]!) {
       const required =
         segment.width / 2 +
         other.width / 2 +
-        Math.max(segment.width, other.width)
+        getWireClearance(
+          trace?.rootConnectionName ?? segment.connectionName,
+          trace?.minTraceClearance,
+          other,
+          Math.max(segment.width, other.width),
+        )
       if (
         segmentMaxX + required < Math.min(other.start.x, other.end.x) ||
         segmentMinX - required > Math.max(other.start.x, other.end.x) ||

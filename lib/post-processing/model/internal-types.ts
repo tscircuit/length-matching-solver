@@ -11,6 +11,8 @@ export type PathPoint = Point & {
 }
 
 export type CopperSegment = {
+  /** Present only on wire segments, excluding jumpers and through-obstacle copper. */
+  wireClearance?: number
   start: Point
   end: Point
   layer: string

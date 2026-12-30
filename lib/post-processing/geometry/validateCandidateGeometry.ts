@@ -8,6 +8,7 @@ import type {
   Point,
 } from "../model/internal-types"
 import { getTraceCopperGeometry } from "../model/getTraceCopperGeometry"
+import { getWireClearance } from "./getWireClearance"
 import { getLayerIndex } from "./getLayerIndex"
 import { segmentTouchesInflatedObstacle } from "./segmentTouchesInflatedObstacle"
 
@@ -87,6 +88,7 @@ export const validateCandidateGeometry = (
 
   const isSegmentValid = (
     segment: CopperSegment,
+    trace: SimplifiedPcbTrace,
     context: CandidateGeometryContext,
     immutableCopper: ReturnType<typeof getImmutableCopper>,
   ): boolean => {
@@ -137,7 +139,12 @@ export const validateCandidateGeometry = (
       const requiredDistance =
         segment.width / 2 +
         other.width / 2 +
-        Math.max(segment.width, other.width)
+        getWireClearance(
+          trace.rootConnectionName ?? trace.connection_name,
+          trace.minTraceClearance,
+          other,
+          Math.max(segment.width, other.width),
+        )
       if (
         getMinimumSegmentDistance(
           segment.start,
@@ -222,10 +229,15 @@ export const validateCandidateGeometry = (
     first: ParsedTrace,
     second: ParsedTrace,
   ): boolean => {
+    const gap = Math.max(
+      first.source.minTraceClearance ?? 0,
+      second.source.minTraceClearance ?? 0,
+    )
     for (const firstSegment of first.segments) {
       for (const secondSegment of second.segments) {
         if (firstSegment.layer !== secondSegment.layer) continue
-        const minimumDistance = firstSegment.width / 2 + secondSegment.width / 2
+        const minimumDistance =
+          firstSegment.width / 2 + secondSegment.width / 2 + gap
         if (
           getMinimumSegmentDistance(
             firstSegment.start,
@@ -342,7 +354,8 @@ export const validateCandidateGeometry = (
   for (const parsed of [first, second]) {
     if (
       parsed.segments.some(
-        (segment) => !isSegmentValid(segment, context, immutableCopper),
+        (segment) =>
+          !isSegmentValid(segment, parsed.source, context, immutableCopper),
       ) ||
       parsed.vias.some((via) => !isViaValid(via, context, immutableCopper))
     )

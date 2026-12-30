@@ -6,6 +6,7 @@ import {
 } from "@tscircuit/math-utils"
 import { getObstacleLayerIndexes } from "../../obstacles/getObstacleLayerIndexes"
 import { getLayerName } from "../../post-processing/geometry/getLayerName"
+import { getWireClearance } from "../../post-processing/geometry/getWireClearance"
 import { getTraceCopperGeometry } from "../../post-processing/model/getTraceCopperGeometry"
 import type {
   HighDensityRoute,
@@ -117,12 +118,25 @@ export const createMeanderClearanceQuery = (
     const wires: Wire[] = []
     const vias: Via[] = []
     for (const copper of fixedCopper) {
-      for (const { start, end, width, layer: wireLayer } of copper.segments) {
-        if (wireLayer !== layer) continue
-        const radius = width / 2
-        const bounds = getSegmentBounds({ start, end }, radius)
+      for (const segment of copper.segments) {
+        if (segment.layer !== layer) continue
+        const { start, end, width } = segment
+        const gap = getWireClearance(
+          connectionName,
+          input.route.minTraceClearance,
+          segment,
+          input.obstacleMargin,
+        )
+        // The sweep and segment tests already include the board margin.
+        const radius = width / 2 + (gap - input.obstacleMargin)
+        const bounds = getSegmentBounds(segment, radius)
         if (doBoundsOverlap(bounds, sweep))
-          wires.push({ start, end, bounds, clearance: obstacleMargin + radius })
+          wires.push({
+            start,
+            end,
+            bounds,
+            clearance: halfWidth + gap + width / 2,
+          })
       }
       for (const via of copper.vias) {
         if (!via.layers.includes(layer)) continue
@@ -154,18 +168,30 @@ export const createMeanderClearanceQuery = (
           })
       }
       if (sameConnection) continue
+      const wireGap = Math.max(
+        input.obstacleMargin,
+        input.route.minTraceClearance ?? 0,
+        route.minTraceClearance ?? 0,
+      )
       const radius = route.traceThickness / 2
       for (let i = 1; i < route.route.length; i++) {
         const start = route.route[i - 1]!
         const end = route.route[i]!
         if (start.z !== z || end.z !== z) continue
-        const bounds = getSegmentBounds({ start, end }, radius)
+        const gap =
+          start.toNextSegmentType === "through_obstacle"
+            ? input.obstacleMargin
+            : wireGap
+        const bounds = getSegmentBounds(
+          { start, end },
+          radius + (gap - input.obstacleMargin),
+        )
         if (doBoundsOverlap(bounds, sweep))
           wires.push({
             start,
             end,
             bounds,
-            clearance: halfWidth + radius + input.obstacleMargin,
+            clearance: halfWidth + radius + gap,
           })
       }
     }

@@ -24,7 +24,6 @@ import { resolvePostProcessingGridConfig } from "./resolvePostProcessingGridConf
 import { resolveTerminalFanoutStation } from "./resolveTerminalFanoutStation"
 import type { CoupledPathPoint, CoupledPathSearchInput } from "./types"
 
-const EDGE_GAP_SAMPLES = [0.75, 0.5, 1, 0.25, 1.25]
 const CENTERLINE_DISTANCE_PENALTY_PER_MM = 100
 
 type PreparedPair = {
@@ -313,10 +312,8 @@ export class DifferentialPairRoutingSession {
     const centerlineDistanceSamples = getCenterlineDistanceSamples({
       minimumCenterlineDistance: this.input.pair.minimumCenterlineDistance,
       maximumCenterlineDistance: this.input.pair.maximumCenterlineDistance,
-      minimumPhysicalDistance: first.width / 2 + second.width / 2,
-      legacyCenterlineDistances: EDGE_GAP_SAMPLES.map(
-        (edgeGap) => edgeGap + first.width / 2 + second.width / 2,
-      ),
+      first,
+      second,
     })
     const { maxUncoupledLength } = this.input.pair
     const modes: ("forward" | "fanout")[] = []
@@ -360,6 +357,8 @@ export class DifferentialPairRoutingSession {
               firstEndTerminal: firstEnd,
               secondStartTerminal: secondStart,
               secondEndTerminal: secondEnd,
+              firstTrace: first.source,
+              secondTrace: second.source,
               firstWidth: first.width,
               secondWidth: second.width,
               firstViaDiameter:
